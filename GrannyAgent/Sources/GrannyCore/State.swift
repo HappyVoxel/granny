@@ -161,6 +161,18 @@ public struct DayState: Codable, Sendable {
         return true
     }
 
+    /// Commits a morning intake list while preserving any tasks promoted from
+    /// yesterday's `tomorrow` plan alongside carried frogs. Returns true when
+    /// the submission cancelled a day off.
+    @discardableResult
+    public mutating func submitIntake(_ naive: [TaskItem]) -> Bool {
+        let resumed = cancelDayOff()
+        tasks = carried + tasks + naive
+        carried = []
+        greeted = true
+        return resumed
+    }
+
     /// "The list is done" with no round behind it is a claim granny refuses -
     /// and she does not keep a tick she refuses to count. Returns true when it
     /// fired, so the caller says why the boxes came back off.

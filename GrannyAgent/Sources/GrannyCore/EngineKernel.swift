@@ -352,10 +352,22 @@ public enum EngineKernel {
             return EngineOutcome(reply: .failure(id: id, error: .duplicate(result: previous)))
         }
 
+        // Validate `target` before the day-off gate so an invalid value on a
+        // day off reports `.invalid` instead of a misleading `day off` refusal.
+        var addForTomorrow = false
+        if capability == .stateTaskAdd, let rawTarget = fields["target"], rawTarget != .null {
+            guard case .string(let target) = rawTarget,
+                  target == "today" || target == "tomorrow"
+            else {
+                return EngineOutcome(
+                    reply: .failure(id: id, error: .invalid("target must be today or tomorrow")))
+            }
+            addForTomorrow = target == "tomorrow"
+        }
+
         // Planning tomorrow's list is allowed even on a day off: it never
         // alters today's phase, blocks, or day-off status.
-        let planningTomorrow = capability == .stateTaskAdd && fields["target"] == .string("tomorrow")
-        if state.dayOff, !planningTomorrow {
+        if state.dayOff, !addForTomorrow {
             return EngineOutcome(reply: .failure(id: id, error: .refused("day off")))
         }
 
@@ -367,18 +379,6 @@ public enum EngineKernel {
             let title = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !title.isEmpty else {
                 return EngineOutcome(reply: .failure(id: id, error: .refused("empty title")))
-            }
-            let forTomorrow: Bool
-            if let rawTarget = fields["target"], rawTarget != .null {
-                guard case .string(let target) = rawTarget,
-                      target == "today" || target == "tomorrow"
-                else {
-                    return EngineOutcome(
-                        reply: .failure(id: id, error: .invalid("target must be today or tomorrow")))
-                }
-                forTomorrow = target == "tomorrow"
-            } else {
-                forTomorrow = false
             }
             var slotID: String?
             if case .string(let candidate) = fields["slotID"], !candidate.isEmpty {
@@ -400,7 +400,7 @@ public enum EngineKernel {
                 slotID: slotID,
                 detail: detail)
             let result: EngineJSON
-            if forTomorrow {
+            if addForTomorrow {
                 state.tomorrow.append(task)
                 result = .object(["taskID": .string(task.id), "target": .string("tomorrow")])
             } else {

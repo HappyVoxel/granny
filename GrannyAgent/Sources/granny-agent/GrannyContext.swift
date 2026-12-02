@@ -273,10 +273,7 @@ final class GrannyContext {
         guard !naive.isEmpty else { return }
         var resumed = false
         mutate { state in
-            resumed = state.cancelDayOff()
-            state.tasks = state.carried + naive
-            state.carried = []
-            state.greeted = true
+            resumed = state.submitIntake(naive)
         }
         scheduler.tick()
         announce(resumed ? GrannyLines.dayOffCancelled : GrannyLines.saved)
@@ -285,18 +282,7 @@ final class GrannyContext {
         Task { [weak self] in
             guard let self, let intake = await self.engine.parseIntake(text: text), !intake.tasks.isEmpty else { return }
             await MainActor.run {
-                self.mutate { state in
-                    // Yesterday's frogs stay in the book; only today's entry
-                    // gets replaced by the refined version. If the user
-                    // already acted on the naive entry while the model was
-                    // thinking, keep their state instead.
-                    let naiveIDs = Set(naive.map(\.id))
-                    let stillThere = state.tasks.filter { naiveIDs.contains($0.id) }
-                    guard stillThere.count == naive.count,
-                          stillThere.allSatisfy({ !$0.done }) else { return }
-                    state.tasks = state.tasks.filter(\.carriedOver) + intake.tasks
-                }
-                self.assignSlots()
+                self.replaceNaiveTasks(naive, with: intake.tasks)
                 if let question = intake.question {
                     self.challengeTaskID = self.challengeTarget(in: intake.tasks)?.id
                     onChallenge(question)
@@ -418,33 +404,38 @@ final class GrannyContext {
                   !intake.tasks.isEmpty
             else { return }
             await MainActor.run {
-                self.replaceNaiveTomorrowTasks(naive, with: intake.tasks)
+                self.replaceNaiveTasks(naive, with: intake.tasks, inTomorrow: true)
             }
         }
     }
 
     /// Swaps the instantly-appended naive entries for the refined ones.
-    /// If the user already acted on a naive entry while the model was
-    /// thinking, their state wins and the swap is skipped.
-    private func replaceNaiveTasks(_ naive: [TaskItem], with refined: [TaskItem]) {
+    /// If the user already ticked, edited, or deleted a naive entry while
+    /// the model was thinking, their state wins and the swap is skipped.
+    private func replaceNaiveTasks(
+        _ naive: [TaskItem], with refined: [TaskItem], inTomorrow: Bool = false
+    ) {
+        let naiveByID = Dictionary(uniqueKeysWithValues: naive.map { ($0.id, $0) })
         mutate { state in
-            let naiveIDs = Set(naive.map(\.id))
-            let stillThere = state.tasks.filter { naiveIDs.contains($0.id) }
+            let list = inTomorrow ? state.tomorrow : state.tasks
+            let stillThere = list.filter { naiveByID[$0.id] != nil }
             guard stillThere.count == naive.count,
-                  stillThere.allSatisfy({ !$0.done }) else { return }
-            state.tasks.removeAll { naiveIDs.contains($0.id) }
-            state.tasks.append(contentsOf: refined)
-        }
-        assignSlots()
-    }
-
-    private func replaceNaiveTomorrowTasks(_ naive: [TaskItem], with refined: [TaskItem]) {
-        mutate { state in
-            let naiveIDs = Set(naive.map(\.id))
-            let stillThere = state.tomorrow.filter { naiveIDs.contains($0.id) }
-            guard stillThere.count == naive.count else { return }
-            state.tomorrow.removeAll { naiveIDs.contains($0.id) }
-            state.tomorrow.append(contentsOf: refined)
+                  stillThere.allSatisfy({ current in
+                      guard let original = naiveByID[current.id] else { return false }
+                      return !current.done
+                          && current.title == original.title
+                          && current.purpose == original.purpose
+                          && current.detail == original.detail
+                          && current.allowedSurfaces == original.allowedSurfaces
+                  })
+            else { return }
+            if inTomorrow {
+                state.tomorrow.removeAll { naiveByID[$0.id] != nil }
+                state.tomorrow.append(contentsOf: refined)
+            } else {
+                state.tasks.removeAll { naiveByID[$0.id] != nil }
+                state.tasks.append(contentsOf: refined)
+            }
         }
         assignSlots()
     }

@@ -408,6 +408,17 @@ final class EngineAndStateTests: XCTestCase {
         XCTAssertEqual(store.state.carried.map(\.title), ["unfinished frog"])
         XCTAssertEqual(store.state.tasks.map(\.title), ["planned work"])
         XCTAssertFalse(store.state.greeted, "carried frogs still need to be surfaced")
+
+        // Submitting morning intake must keep both carried frogs and
+        // rollover-promoted tomorrow tasks instead of wiping the latter.
+        store.update { state in
+            state.submitIntake([TaskItem(title: "morning addition")])
+        }
+        XCTAssertTrue(store.state.carried.isEmpty)
+        XCTAssertTrue(store.state.greeted)
+        XCTAssertEqual(
+            store.state.tasks.map(\.title),
+            ["unfinished frog", "planned work", "morning addition"])
     }
 
     func testEngineCacheClears() async {

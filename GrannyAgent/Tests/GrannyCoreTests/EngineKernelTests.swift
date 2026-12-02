@@ -710,8 +710,19 @@ final class EngineKernelTests: XCTestCase {
             XCTFail("expected tomorrow array in state.read")
         }
 
-        let badTarget = EngineEnvelope.request(
+        let badTargetOnDayOff = EngineEnvelope.request(
             id: "e-tmr-3",
+            method: EngineCapability.stateTaskAdd.rawValue,
+            params: .object(["title": .string("Oops"), "target": .string("Tomorrow")]))
+        let badDayOffOutcome = EngineKernel.handle(
+            badTargetOnDayOff, config: config, state: &state, blocksEnforced: false,
+            now: date(hour: 21), calendar: calendar)
+        XCTAssertEqual(
+            badDayOffOutcome.reply.error?.code, .invalid,
+            "invalid target must report .invalid even on a day off")
+
+        let badTarget = EngineEnvelope.request(
+            id: "e-tmr-4",
             method: EngineCapability.stateTaskAdd.rawValue,
             params: .object(["title": .string("Oops"), "target": .string("next-week")]))
         state.dayOff = false
