@@ -105,4 +105,31 @@ final class EngineProtocolTests: XCTestCase {
     func testBlankLinesAreRejectedRatherThanDecodedIntoNull() {
         XCTAssertThrowsError(try EngineLine.decode("   \n"))
     }
+
+    func testCalendarEventClockRangeAndOptionalCalendarName() throws {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0)!
+
+        let timed = EngineDeviceContext.CalendarEvent(
+            title: "Standup",
+            startAt: "2026-11-10T09:00:00Z",
+            endAt: "2026-11-10T09:30:00Z",
+            allDay: false,
+            calendar: "Work")
+        XCTAssertEqual(timed.clockRange(in: utc), "09:00–09:30")
+
+        let allDay = EngineDeviceContext.CalendarEvent(
+            title: "Offsite",
+            startAt: "2026-11-10T00:00:00Z",
+            endAt: "2026-11-11T00:00:00Z",
+            allDay: true)
+        XCTAssertNil(allDay.clockRange(in: utc))
+
+        let legacyJSON = Data("""
+        {"title":"Sync","startAt":"2026-11-10T14:00:00Z","endAt":"2026-11-10T15:00:00Z","allDay":false}
+        """.utf8)
+        let decoded = try JSONDecoder().decode(EngineDeviceContext.CalendarEvent.self, from: legacyJSON)
+        XCTAssertEqual(decoded.title, "Sync")
+        XCTAssertNil(decoded.calendar)
+    }
 }

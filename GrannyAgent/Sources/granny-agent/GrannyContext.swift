@@ -989,6 +989,16 @@ final class GrannyContext {
         }
     }
 
+    func requestCalendarAccess() {
+        Task { [weak self] in
+            _ = await DeviceContextCollector.requestCalendarAccess()
+            await MainActor.run {
+                guard let self else { return }
+                self.viewModel.refresh(from: self)
+            }
+        }
+    }
+
     private func startEngineServer() {
         let server = EngineServer(
             configProvider: { GrannyConfig.load() },
@@ -996,7 +1006,9 @@ final class GrannyContext {
             enforcementProvider: { [unowned self] in self.blocksEnforced() },
             pomodoroProvider: { [unowned self] in (self.pomodoroRunning, self.pomodoroRemaining) },
             deviceContextProvider: { [unowned self] in
-                DeviceContextCollector.snapshot(calendar: self.store.calendar)
+                DeviceContextCollector.snapshot(
+                    calendar: self.store.calendar,
+                    ignoredCalendars: GrannyConfig.load().ignoredCalendars)
             },
             traceProvider: { [weak self] in self?.trace },
             onStartRound: { [weak self] in

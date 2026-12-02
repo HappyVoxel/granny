@@ -8,32 +8,99 @@ import GrannyCore
 /// and today's authorized Calendar events (`EventKit`), with a deterministic
 /// `GRANNY_DEVICE_CONTEXT` seam for the e2e suites.
 enum DeviceContextCollector {
+    struct CalendarSource: Identifiable, Equatable {
+        let id: String
+        let title: String
+        let source: String
+
+        var displayLabel: String {
+            source.isEmpty || source == title ? title : "\(title) (\(source))"
+        }
+    }
+
     /// Short TTL so proactive `wait.probe` polls do not turn into a continuous
     /// `osascript` + `EKEventStore` loop.
     private static let cacheTTL: TimeInterval = 5
     private static let cacheLock = NSLock()
-    private static var cached: (value: EngineDeviceContext, at: Date)?
+    private static var cached: (value: EngineDeviceContext, ignored: Set<String>, at: Date)?
+
+    static var calendarAccessStatus: EKAuthorizationStatus {
+        EKEventStore.authorizationStatus(for: .event)
+    }
+
+    static var hasCalendarAccess: Bool {
+        calendarAccessStatus == .fullAccess
+    }
+
+    static func invalidateCache() {
+        cacheLock.lock()
+        cached = nil
+        cacheLock.unlock()
+    }
+
+    @discardableResult
+    static func requestCalendarAccess() async -> Bool {
+        let store = EKEventStore()
+        let granted = (try? await store.requestFullAccessToEvents()) ?? false
+        if granted { invalidateCache() }
+        return granted
+    }
+
+    static func openCalendarPrivacySettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") else {
+            return
+        }
+        NSWorkspace.shared.open(url)
+    }
+
+    static func availableCalendars() -> [CalendarSource] {
+        guard hasCalendarAccess else { return [] }
+        let store = EKEventStore()
+        return store.calendars(for: .event)
+            .map { cal in
+                CalendarSource(
+                    id: cal.calendarIdentifier,
+                    title: cal.title,
+                    source: cal.source?.title ?? "")
+            }
+            .sorted { lhs, rhs in
+                if lhs.source != rhs.source { return lhs.source.localizedCaseInsensitiveCompare(rhs.source) == .orderedAscending }
+                return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+            }
+    }
+
+    private static func envOverrideSnapshot() -> EngineDeviceContext? {
+        guard let raw = ProcessInfo.processInfo.environment[GrannyEnv.deviceContext], !raw.isEmpty else {
+            return nil
+        }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let data: Data?
+        if trimmed.hasPrefix("{") {
+            data = Data(trimmed.utf8)
+        } else {
+            data = try? Data(contentsOf: URL(fileURLWithPath: raw))
+        }
+        if let data, let decoded = try? JSONDecoder().decode(EngineDeviceContext.self, from: data) {
+            return decoded
+        }
+        return .empty
+    }
 
     static func snapshot(
         now: Date = Date(),
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        ignoredCalendars: [String] = []
     ) -> EngineDeviceContext {
-        if let raw = ProcessInfo.processInfo.environment[GrannyEnv.deviceContext], !raw.isEmpty {
-            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            let data: Data?
-            if trimmed.hasPrefix("{") {
-                data = Data(trimmed.utf8)
-            } else {
-                data = try? Data(contentsOf: URL(fileURLWithPath: raw))
-            }
-            if let data, let decoded = try? JSONDecoder().decode(EngineDeviceContext.self, from: data) {
-                return decoded
-            }
-            return .empty
+        if let override = envOverrideSnapshot() {
+            return override
         }
 
+        let ignoredSet = Set(ignoredCalendars)
         cacheLock.lock()
-        if let hit = cached, abs(now.timeIntervalSince(hit.at)) < cacheTTL {
+        if let hit = cached,
+           hit.ignored == ignoredSet,
+           abs(now.timeIntervalSince(hit.at)) < cacheTTL
+        {
             let value = hit.value
             cacheLock.unlock()
             return value
@@ -48,42 +115,64 @@ enum DeviceContextCollector {
             return EngineDeviceContext.FrontmostApp(name: name, bundleID: bundleID)
         }
         let tabs = BrowserJanitor.snapshotOpenTabs()
-        let events = todayCalendarEvents(now: now, calendar: calendar)
+        let events = todayCalendarEvents(
+            now: now, calendar: calendar, ignoredCalendars: ignoredCalendars)
         let built = EngineDeviceContext(
             frontmostApp: frontmost,
             openTabs: tabs,
             calendarEvents: events)
 
         cacheLock.lock()
-        cached = (built, now)
+        cached = (built, ignoredSet, now)
         cacheLock.unlock()
         return built
     }
 
-    private static func todayCalendarEvents(
-        now: Date,
-        calendar: Calendar
+    static func todayCalendarEvents(
+        now: Date = Date(),
+        calendar: Calendar = .current,
+        ignoredCalendars: [String] = []
     ) -> [EngineDeviceContext.CalendarEvent] {
-        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else {
+        if let override = envOverrideSnapshot() {
+            return override.calendarEvents
+        }
+        guard hasCalendarAccess else {
             return []
         }
         let start = calendar.startOfDay(for: now)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start) else {
             return []
         }
+        let ignored = Set(ignoredCalendars)
         let store = EKEventStore()
-        let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
+        let calendars: [EKCalendar]? = ignored.isEmpty
+            ? nil
+            : store.calendars(for: .event).filter { cal in
+                !ignored.contains(cal.calendarIdentifier) && !ignored.contains(cal.title)
+            }
+        if let calendars, calendars.isEmpty {
+            return []
+        }
+        let predicate = store.predicateForEvents(withStart: start, end: end, calendars: calendars)
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
         return store.events(matching: predicate)
+            .filter { event in
+                guard event.status != .canceled else { return false }
+                let declined = event.attendees?.contains {
+                    $0.isCurrentUser && $0.participantStatus == .declined
+                } ?? false
+                return !declined
+            }
             .sorted { $0.startDate < $1.startDate }
             .map { event in
                 EngineDeviceContext.CalendarEvent(
                     title: event.title ?? "",
                     startAt: formatter.string(from: event.startDate),
                     endAt: formatter.string(from: event.endDate),
-                    allDay: event.isAllDay)
+                    allDay: event.isAllDay,
+                    calendar: event.calendar?.title)
             }
     }
 }

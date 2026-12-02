@@ -97,6 +97,9 @@ public protocol GrannyStrings: Sendable {
     var scheduleEmpty: String { get }
     var scheduleToday: String { get }
     var scheduleTodayEmpty: String { get }
+    var scheduleMeetingsTitle: String { get }
+    var scheduleMeetingsEmpty: String { get }
+    var scheduleMeetingsAllDay: String { get }
     var slotTimePlaceholder: String { get }
     var slotLabelPlaceholder: String { get }
     var slotRemoveHelp: String { get }
@@ -259,6 +262,12 @@ public protocol GrannyStrings: Sendable {
     var settingsThemeDark: String { get }
     var settingsThemeLight: String { get }
     var settingsDayGroup: String { get }
+    var settingsCalendarGroup: String { get }
+    var settingsCalendarCaption: String { get }
+    var settingsCalendarConnect: String { get }
+    var settingsCalendarConnected: String { get }
+    var settingsCalendarDenied: String { get }
+    var settingsCalendarOpenSystem: String { get }
     var settingsWakeHour: String { get }
     var settingsBedtime: String { get }
     var settingsSpeechToggle: String { get }
@@ -411,6 +420,9 @@ public struct EnglishStrings: GrannyStrings {
     public var scheduleEmpty: String { "No slots yet. The day is still a blank page." }
     public var scheduleToday: String { "TODAY" }
     public var scheduleTodayEmpty: String { "Nothing is pinned to an hour yet." }
+    public var scheduleMeetingsTitle: String { "TODAY'S MEETINGS" }
+    public var scheduleMeetingsEmpty: String { "No meetings on your calendar today." }
+    public var scheduleMeetingsAllDay: String { "All day" }
     public var slotTimePlaceholder: String { "09:00" }
     public var slotLabelPlaceholder: String { "Slot name" }
     public var slotRemoveHelp: String { "Remove the slot" }
@@ -599,6 +611,16 @@ public struct EnglishStrings: GrannyStrings {
     public var settingsThemeDark: String { "Dark" }
     public var settingsThemeLight: String { "Light" }
     public var settingsDayGroup: String { "Day" }
+    public var settingsCalendarGroup: String { "Calendar" }
+    public var settingsCalendarCaption: String {
+        "Reads today's meetings from macOS Calendar (Google, Microsoft 365/Teams, iCloud). Add accounts in System Settings → Internet Accounts."
+    }
+    public var settingsCalendarConnect: String { "Grant Calendar access" }
+    public var settingsCalendarConnected: String { "Calendar access granted" }
+    public var settingsCalendarDenied: String {
+        "Calendar access is off — enable Granny in System Settings → Privacy & Security → Calendars."
+    }
+    public var settingsCalendarOpenSystem: String { "Open System Settings" }
     public var settingsWakeHour: String { "Wake hour" }
     public var settingsBedtime: String { "Bedtime" }
     public var settingsSpeechToggle: String { "Granny speaks (say -v)" }
@@ -771,6 +793,9 @@ public struct VietnameseStrings: GrannyStrings {
     public var scheduleEmpty: String { "Chưa có mốc nào. Ngày vẫn còn là trang giấy trắng." }
     public var scheduleToday: String { "HÔM NAY" }
     public var scheduleTodayEmpty: String { "Chưa gán việc nào vào mốc." }
+    public var scheduleMeetingsTitle: String { "LỊCH HỌP HÔM NAY" }
+    public var scheduleMeetingsEmpty: String { "Hôm nay không có cuộc họp nào trên lịch." }
+    public var scheduleMeetingsAllDay: String { "Cả ngày" }
     public var slotTimePlaceholder: String { "09:00" }
     public var slotLabelPlaceholder: String { "Tên mốc" }
     public var slotRemoveHelp: String { "Xoá mốc" }
@@ -959,6 +984,16 @@ public struct VietnameseStrings: GrannyStrings {
     public var settingsThemeDark: String { "Tối" }
     public var settingsThemeLight: String { "Sáng" }
     public var settingsDayGroup: String { "Ngày" }
+    public var settingsCalendarGroup: String { "Lịch" }
+    public var settingsCalendarCaption: String {
+        "Đọc lịch họp hôm nay từ macOS Calendar (nhiều tài khoản Google, Microsoft 365/Teams, iCloud). Thêm tài khoản trong System Settings → Internet Accounts."
+    }
+    public var settingsCalendarConnect: String { "Cấp quyền đọc Lịch" }
+    public var settingsCalendarConnected: String { "Đã kết nối Lịch" }
+    public var settingsCalendarDenied: String {
+        "Quyền đọc Lịch đang bị tắt — bật lại Granny trong System Settings → Privacy & Security → Calendars."
+    }
+    public var settingsCalendarOpenSystem: String { "Mở System Settings" }
     public var settingsWakeHour: String { "Giờ thức" }
     public var settingsBedtime: String { "Giờ ngủ" }
     public var settingsSpeechToggle: String { "Ngoại nói (say -v)" }
@@ -1130,6 +1165,9 @@ public struct FinnishStrings: GrannyStrings {
     public var scheduleEmpty: String { "Ei vielä yhtään kohtaa. Päivä on tyhjä sivu." }
     public var scheduleToday: String { "TÄNÄÄN" }
     public var scheduleTodayEmpty: String { "Mitään ei ole vielä sidottu tuntiin." }
+    public var scheduleMeetingsTitle: String { "PÄIVÄN TAPAAMISET" }
+    public var scheduleMeetingsEmpty: String { "Ei tapaamisia kalenterissa tänään." }
+    public var scheduleMeetingsAllDay: String { "Koko päivä" }
     public var slotTimePlaceholder: String { "09:00" }
     public var slotLabelPlaceholder: String { "Kohdan nimi" }
     public var slotRemoveHelp: String { "Poista kohta" }
@@ -1321,6 +1359,16 @@ public struct FinnishStrings: GrannyStrings {
     public var settingsThemeDark: String { "Tumma" }
     public var settingsThemeLight: String { "Vaalea" }
     public var settingsDayGroup: String { "Päivä" }
+    public var settingsCalendarGroup: String { "Kalenteri" }
+    public var settingsCalendarCaption: String {
+        "Lukee päivän tapaamiset macOS-kalenterista (Google, Microsoft 365/Teams, iCloud). Lisää tilit Järjestelmäasetukset → Internet-tilit -kohdasta."
+    }
+    public var settingsCalendarConnect: String { "Anna kalenterin käyttöoikeus" }
+    public var settingsCalendarConnected: String { "Kalenteriyhteys käytössä" }
+    public var settingsCalendarDenied: String {
+        "Kalenterin käyttöoikeus on pois päältä — salli Granny Järjestelmäasetukset → Tietosuoja → Kalenterit -kohdasta."
+    }
+    public var settingsCalendarOpenSystem: String { "Avaa Järjestelmäasetukset" }
     public var settingsWakeHour: String { "Herätystunti" }
     public var settingsBedtime: String { "Nukkumaanmenoaika" }
     public var settingsSpeechToggle: String { "Mummo puhuu (say -v)" }

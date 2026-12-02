@@ -408,6 +408,8 @@ final class GrannyViewModel: ObservableObject {
     /// The timetable, for the hour chip on each task.
     @Published var slots: [ScheduleSlot] = []
     @Published var tags: [SlotTag] = []
+    @Published var calendarEvents: [EngineDeviceContext.CalendarEvent] = []
+    @Published var calendarAuthorized = false
     @Published var chatTurns: [ChatTurn] = []
     @Published var activeChatRunID: String?
     @Published var chatReasoning = false
@@ -424,6 +426,10 @@ final class GrannyViewModel: ObservableObject {
         rhythm = context.rhythmReport
         slots = context.schedule.sorted
         tags = context.tags
+        calendarAuthorized = DeviceContextCollector.hasCalendarAccess
+        calendarEvents = DeviceContextCollector.todayCalendarEvents(
+            calendar: context.store.calendar,
+            ignoredCalendars: GrannyConfig.load().ignoredCalendars)
         if let status = context.engineServer?.currentStatus, case .ready = status {
             engineReady = true
         } else {

@@ -1,4 +1,5 @@
 import AppKit
+import EventKit
 import SwiftUI
 import UniformTypeIdentifiers
 import GrannyCore
@@ -33,6 +34,9 @@ struct SettingsView: View {
     @State private var entertainmentApps: [String]
     @State private var blockedDomains: [String]
     @State private var allowedSites: [String]
+    @State private var ignoredCalendars: [String]
+    @State private var calendarStatus: EKAuthorizationStatus = DeviceContextCollector.calendarAccessStatus
+    @State private var availableCalendars: [DeviceContextCollector.CalendarSource] = DeviceContextCollector.availableCalendars()
     @State private var newBlockedSite = ""
     @State private var newAllowedSite = ""
     @State private var appsExpanded = false
@@ -63,6 +67,7 @@ struct SettingsView: View {
         _entertainmentApps = State(initialValue: config.entertainmentApps)
         _blockedDomains = State(initialValue: config.blockedDomains)
         _allowedSites = State(initialValue: config.alwaysAllowedURLPrefixes)
+        _ignoredCalendars = State(initialValue: config.ignoredCalendars)
     }
 
     var body: some View {
@@ -145,6 +150,55 @@ struct SettingsView: View {
                             .pointingHandOnHover()
                         Toggle(GrannyLines.settingsSpeechToggle, isOn: $speechEnabled)
                             .pointingHandOnHover()
+                    }
+
+                    card(GrannyLines.settingsCalendarGroup, caption: GrannyLines.settingsCalendarCaption) {
+                        if calendarStatus == .fullAccess {
+                            HStack(spacing: 6) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(GrannyTheme.gold)
+                                Text(GrannyLines.settingsCalendarConnected)
+                                    .font(.system(size: 12, design: .serif))
+                                    .foregroundStyle(GrannyTheme.text)
+                            }
+                            ForEach(availableCalendars) { cal in
+                                Toggle(cal.displayLabel, isOn: Binding(
+                                    get: {
+                                        !ignoredCalendars.contains(cal.id)
+                                            && !ignoredCalendars.contains(cal.title)
+                                    },
+                                    set: { included in
+                                        if included {
+                                            ignoredCalendars.removeAll { $0 == cal.id || $0 == cal.title }
+                                        } else if !ignoredCalendars.contains(cal.id) {
+                                            ignoredCalendars.append(cal.id)
+                                        }
+                                    }
+                                ))
+                                .pointingHandOnHover()
+                            }
+                        } else if calendarStatus == .notDetermined {
+                            Button(GrannyLines.settingsCalendarConnect) {
+                                Task {
+                                    _ = await DeviceContextCollector.requestCalendarAccess()
+                                    await MainActor.run {
+                                        calendarStatus = DeviceContextCollector.calendarAccessStatus
+                                        availableCalendars = DeviceContextCollector.availableCalendars()
+                                    }
+                                }
+                            }
+                            .buttonStyle(GrannySecondaryButtonStyle())
+                            .pointingHandOnHover()
+                        } else {
+                            Text(GrannyLines.settingsCalendarDenied)
+                                .font(.caption2)
+                                .foregroundStyle(captionStyle)
+                            Button(GrannyLines.settingsCalendarOpenSystem) {
+                                DeviceContextCollector.openCalendarPrivacySettings()
+                            }
+                            .buttonStyle(GrannySecondaryButtonStyle())
+                            .pointingHandOnHover()
+                        }
                     }
 
                     card(
@@ -551,6 +605,7 @@ struct SettingsView: View {
         updated.pomodoro = pomodoro
         updated.language = language
         updated.appearance = appearance
+        updated.ignoredCalendars = ignoredCalendars
         updated.entertainmentApps = entertainmentApps
         updated.blockedDomains = blockedDomains
         updated.alwaysAllowedURLPrefixes = allowedSites

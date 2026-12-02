@@ -108,4 +108,16 @@ final class ConfigTests: XCTestCase {
         XCTAssertEqual(GrannyConfig(decidePort: -1).decidePortNumber, UInt16(GrannyConfig.defaultDecidePort))
         XCTAssertEqual(GrannyConfig(decidePort: 0).decidePortNumber, UInt16(GrannyConfig.defaultDecidePort))
     }
+
+    func testIgnoredCalendarsDefaultsEmptyAndRoundTrips() throws {
+        let minimal = Data("{\"wakeHour\":8}".utf8)
+        let decoded = try XCTUnwrap(JSON.decode(GrannyConfig.self, from: minimal))
+        XCTAssertEqual(decoded.ignoredCalendars, [])
+
+        var config = GrannyConfig()
+        config.ignoredCalendars = ["cal-holidays", "Birthdays"]
+        let encoded = try XCTUnwrap(JSON.encode(config))
+        let roundTrip = try XCTUnwrap(JSON.decode(GrannyConfig.self, from: encoded))
+        XCTAssertEqual(roundTrip.ignoredCalendars, ["cal-holidays", "Birthdays"])
+    }
 }

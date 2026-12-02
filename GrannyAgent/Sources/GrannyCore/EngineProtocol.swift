@@ -377,12 +377,32 @@ public struct EngineDeviceContext: Codable, Equatable, Sendable {
         public var startAt: String
         public var endAt: String
         public var allDay: Bool
+        public var calendar: String?
 
-        public init(title: String, startAt: String, endAt: String, allDay: Bool = false) {
+        public init(
+            title: String,
+            startAt: String,
+            endAt: String,
+            allDay: Bool = false,
+            calendar: String? = nil
+        ) {
             self.title = title
             self.startAt = startAt
             self.endAt = endAt
             self.allDay = allDay
+            self.calendar = calendar
+        }
+
+        /// Local clock span ("09:00–10:00") for display in the timetable, or
+        /// nil for all-day / unparseable ISO-8601 timestamps.
+        public func clockRange(in localCalendar: Calendar = .current) -> String? {
+            guard !allDay else { return nil }
+            let iso = ISO8601DateFormatter()
+            iso.formatOptions = [.withInternetDateTime]
+            guard let start = iso.date(from: startAt),
+                  let end = iso.date(from: endAt)
+            else { return nil }
+            return "\(clockString(start, calendar: localCalendar))–\(clockString(end, calendar: localCalendar))"
         }
     }
 

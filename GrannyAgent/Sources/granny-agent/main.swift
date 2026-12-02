@@ -144,7 +144,11 @@ if arguments.contains("--serve") {
             stateStore: store,
             enforcementProvider: { onMain { pomodoro.enforced } },
             pomodoroProvider: { onMain { pomodoro.state } },
-            deviceContextProvider: { DeviceContextCollector.snapshot(calendar: store.calendar) },
+            deviceContextProvider: {
+                DeviceContextCollector.snapshot(
+                    calendar: store.calendar,
+                    ignoredCalendars: GrannyConfig.load().ignoredCalendars)
+            },
             traceProvider: { TraceClient(config: GrannyConfig.load().langfuse) },
             onStartRound: { onMain { pomodoro.startRound() } })
         let server = DecisionServer(
