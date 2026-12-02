@@ -74,6 +74,11 @@ struct GrannyRootView: View {
                 context.refreshCalendar(force: true)
             }
         }
+        // Access can be granted in System Settings while granny runs, and the
+        // day rolls over under an open timetable: re-read on every activation.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            context.refreshCalendar(force: true)
+        }
     }
 
     /// A capsule of tabs, the way a utility app wears them: the mark at the

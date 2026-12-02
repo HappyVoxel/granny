@@ -208,6 +208,9 @@ struct SettingsView: View {
                         }
                     }
                     .task { reloadCalendarState() }
+                    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                        reloadCalendarState()
+                    }
 
                     card(
                         GrannyLines.settingsPomodoroGroup,
@@ -573,8 +576,14 @@ struct SettingsView: View {
     }
 
     private func reloadCalendarState() {
-        calendarStatus = DeviceContextCollector.calendarAccessStatus
-        availableCalendars = DeviceContextCollector.availableCalendars()
+        DispatchQueue.global(qos: .userInitiated).async {
+            let status = DeviceContextCollector.calendarAccessStatus
+            let sources = DeviceContextCollector.availableCalendars()
+            DispatchQueue.main.async {
+                calendarStatus = status
+                availableCalendars = sources
+            }
+        }
     }
 
     private func build() -> GrannyConfig {

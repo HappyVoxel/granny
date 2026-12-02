@@ -373,6 +373,7 @@ public struct EngineDeviceContext: Codable, Equatable, Sendable {
     }
 
     public struct CalendarEvent: Codable, Equatable, Sendable {
+        public var id: String?
         public var title: String
         public var startAt: String
         public var endAt: String
@@ -380,12 +381,14 @@ public struct EngineDeviceContext: Codable, Equatable, Sendable {
         public var calendar: String?
 
         public init(
+            id: String? = nil,
             title: String,
             startAt: String,
             endAt: String,
             allDay: Bool = false,
             calendar: String? = nil
         ) {
+            self.id = id
             self.title = title
             self.startAt = startAt
             self.endAt = endAt
@@ -394,7 +397,23 @@ public struct EngineDeviceContext: Codable, Equatable, Sendable {
         }
 
         public var stableID: String {
-            "\(startAt)|\(endAt)|\(title)|\(calendar ?? "")"
+            if let id, !id.isEmpty { return id }
+            return "\(startAt)|\(endAt)|\(title)|\(calendar ?? "")"
+        }
+
+        /// Pure filter predicate for EventKit rows: drops canceled events,
+        /// invites the user declined, and calendars excluded by id or title.
+        public static func shouldInclude(
+            canceled: Bool,
+            selfDeclined: Bool,
+            calendarID: String?,
+            calendarTitle: String?,
+            ignoredCalendars: Set<String>
+        ) -> Bool {
+            guard !canceled, !selfDeclined else { return false }
+            if let calendarID, ignoredCalendars.contains(calendarID) { return false }
+            if let calendarTitle, ignoredCalendars.contains(calendarTitle) { return false }
+            return true
         }
 
         /// Local clock span ("09:00–10:00") for display in the timetable, or

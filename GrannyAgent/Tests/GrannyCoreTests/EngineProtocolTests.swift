@@ -130,6 +130,33 @@ final class EngineProtocolTests: XCTestCase {
         """.utf8)
         let decoded = try JSONDecoder().decode(EngineDeviceContext.CalendarEvent.self, from: legacyJSON)
         XCTAssertEqual(decoded.title, "Sync")
+        XCTAssertNil(decoded.id)
         XCTAssertNil(decoded.calendar)
+        XCTAssertEqual(decoded.stableID, "2026-11-10T14:00:00Z|2026-11-10T15:00:00Z|Sync|")
+
+        let identified = EngineDeviceContext.CalendarEvent(
+            id: "ek-evt-1", title: "Bob's Birthday",
+            startAt: "2026-11-10T00:00:00Z", endAt: "2026-11-11T00:00:00Z",
+            allDay: true, calendar: "Birthdays")
+        XCTAssertEqual(identified.stableID, "ek-evt-1")
+    }
+
+    func testCalendarEventFilterDropsCanceledDeclinedAndIgnoredCalendars() {
+        let ignored: Set<String> = ["cal-holidays", "Birthdays"]
+        XCTAssertTrue(EngineDeviceContext.CalendarEvent.shouldInclude(
+            canceled: false, selfDeclined: false,
+            calendarID: "cal-work", calendarTitle: "Work", ignoredCalendars: ignored))
+        XCTAssertFalse(EngineDeviceContext.CalendarEvent.shouldInclude(
+            canceled: true, selfDeclined: false,
+            calendarID: "cal-work", calendarTitle: "Work", ignoredCalendars: ignored))
+        XCTAssertFalse(EngineDeviceContext.CalendarEvent.shouldInclude(
+            canceled: false, selfDeclined: true,
+            calendarID: "cal-work", calendarTitle: "Work", ignoredCalendars: ignored))
+        XCTAssertFalse(EngineDeviceContext.CalendarEvent.shouldInclude(
+            canceled: false, selfDeclined: false,
+            calendarID: "cal-holidays", calendarTitle: "Holidays", ignoredCalendars: ignored))
+        XCTAssertFalse(EngineDeviceContext.CalendarEvent.shouldInclude(
+            canceled: false, selfDeclined: false,
+            calendarID: "cal-other", calendarTitle: "Birthdays", ignoredCalendars: ignored))
     }
 }

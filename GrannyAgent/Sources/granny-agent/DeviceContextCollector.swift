@@ -41,6 +41,12 @@ enum DeviceContextCollector {
         cacheLock.unlock()
     }
 
+    static func invalidateEventsCache() {
+        cacheLock.lock()
+        cachedEvents = nil
+        cacheLock.unlock()
+    }
+
     @discardableResult
     static func requestCalendarAccess() async -> Bool {
         let store = EKEventStore()
@@ -176,15 +182,20 @@ enum DeviceContextCollector {
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
         let events = store.events(matching: predicate)
             .filter { event in
-                guard event.status != .canceled else { return false }
                 let declined = event.attendees?.contains {
                     $0.isCurrentUser && $0.participantStatus == .declined
                 } ?? false
-                return !declined
+                return EngineDeviceContext.CalendarEvent.shouldInclude(
+                    canceled: event.status == .canceled,
+                    selfDeclined: declined,
+                    calendarID: event.calendar?.calendarIdentifier,
+                    calendarTitle: event.calendar?.title,
+                    ignoredCalendars: ignored)
             }
             .sorted { $0.startDate < $1.startDate }
             .map { event in
                 EngineDeviceContext.CalendarEvent(
+                    id: event.eventIdentifier,
                     title: event.title ?? "",
                     startAt: formatter.string(from: event.startDate),
                     endAt: formatter.string(from: event.endDate),

@@ -115,7 +115,7 @@ served on `<state dir>/engine.sock`.
 | method | params | returns / refuses |
 | --- | --- | --- |
 | `state.read` | `{}` | the day: `phase`, `date`, `dayOff`, `tasks` (`id`, `title`, `done`, `slotID`, `detail`), `tomorrow` (`id`, `title`, `slotID`, `detail`), `slots`, `rounds`, `streak`, `blocksEnforced`, `nudgesRemaining`. Read-only. |
-| `device.context` | `{}` | `{frontmostApp, openTabs, calendarEvents}` (`calendarEvents` items: `title`, `startAt`, `endAt`, `allDay`, `calendar?`). Read-only (`replay: "safe"`): native macOS context from `NSWorkspace`, `BrowserJanitor` and `EventKit` without screenshots or a computer-use driver. |
+| `device.context` | `{}` | `{frontmostApp, openTabs, calendarEvents}` (`calendarEvents` items: `id?`, `title`, `startAt`, `endAt`, `allDay`, `calendar?`). Read-only (`replay: "safe"`): native macOS context from `NSWorkspace`, `BrowserJanitor` and `EventKit` without screenshots or a computer-use driver. |
 | `state.task.add` | `title`, `detail?`, `slotID?`, `target?` (`"today"` \| `"tomorrow"`, default `"today"`) | `{taskID}` (and `target: "tomorrow"` when planning tomorrow). Refuses: empty title, an unknown `slotID`, or a day off (except `target: "tomorrow"`, which is allowed on a day off without cancelling it). Invalid `target` values return `invalid`. Adding an open task to a `rewarded` day relocks the day automatically (`allDone` becomes false). |
 | `round.start` | `{}` | `{stage, endsAt}`. Refuses: a round already running, a break in progress. |
 | `state.task.tick` | `taskID`, `done` | the new phase. Refuses the unpaid last tick, as the UI does. |

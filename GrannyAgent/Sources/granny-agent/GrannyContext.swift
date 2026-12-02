@@ -86,7 +86,10 @@ final class GrannyContext {
         // was deep work too - which is exactly what a running round looks
         // like, and why the clock is reset here instead of by comparing
         // stages.
-        scheduler.onDayRollover = { [weak self] in self?.startPomodoroDay() }
+        scheduler.onDayRollover = { [weak self] in
+            self?.startPomodoroDay()
+            self?.refreshCalendar(force: true)
+        }
         scheduler.pomodoroRunning = { [unowned self] in self.pomodoroRunning }
         scheduler.onSlotEntered = { [weak self] params in
             self?.engineServer?.push(domainEvent: .slotEntered, params: params)
@@ -991,7 +994,7 @@ final class GrannyContext {
     }
 
     func refreshCalendar(force: Bool = false) {
-        if force { DeviceContextCollector.invalidateCache() }
+        if force { DeviceContextCollector.invalidateEventsCache() }
         let calendar = store.calendar
         let ignored = config.ignoredCalendars
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
