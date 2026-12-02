@@ -214,6 +214,15 @@ public enum EngineKernel {
                 if let detail = task.detail { item["detail"] = .string(detail) }
                 return .object(item)
             }
+            let tomorrowJSON: [EngineJSON] = state.tomorrow.map { task in
+                var item: [String: EngineJSON] = [
+                    "id": .string(task.id),
+                    "title": .string(task.title),
+                ]
+                if let slotID = task.slotID { item["slotID"] = .string(slotID) }
+                if let detail = task.detail { item["detail"] = .string(detail) }
+                return .object(item)
+            }
             let slotsJSON: [EngineJSON] = config.schedule.map { slot in
                 .object([
                     "id": .string(slot.id),
@@ -227,6 +236,7 @@ public enum EngineKernel {
                 "date": .string(state.date),
                 "dayOff": .bool(state.dayOff),
                 "tasks": .array(tasksJSON),
+                "tomorrow": .array(tomorrowJSON),
                 "slots": .array(slotsJSON),
                 "rounds": .number(Double(state.pomodoro.finished)),
                 "streak": .number(Double(displayStreak(state: state, now: now, calendar: calendar))),
@@ -342,7 +352,10 @@ public enum EngineKernel {
             return EngineOutcome(reply: .failure(id: id, error: .duplicate(result: previous)))
         }
 
-        if state.dayOff {
+        // Planning tomorrow's list is allowed even on a day off: it never
+        // alters today's phase, blocks, or day-off status.
+        let planningTomorrow = capability == .stateTaskAdd && fields["target"] == .string("tomorrow")
+        if state.dayOff, !planningTomorrow {
             return EngineOutcome(reply: .failure(id: id, error: .refused("day off")))
         }
 
@@ -354,6 +367,18 @@ public enum EngineKernel {
             let title = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !title.isEmpty else {
                 return EngineOutcome(reply: .failure(id: id, error: .refused("empty title")))
+            }
+            let forTomorrow: Bool
+            if let rawTarget = fields["target"], rawTarget != .null {
+                guard case .string(let target) = rawTarget,
+                      target == "today" || target == "tomorrow"
+                else {
+                    return EngineOutcome(
+                        reply: .failure(id: id, error: .invalid("target must be today or tomorrow")))
+                }
+                forTomorrow = target == "tomorrow"
+            } else {
+                forTomorrow = false
             }
             var slotID: String?
             if case .string(let candidate) = fields["slotID"], !candidate.isEmpty {
@@ -374,10 +399,16 @@ public enum EngineKernel {
                 allowedSurfaces: surfaces,
                 slotID: slotID,
                 detail: detail)
-            state.takeCarriedFrogs()
-            state.tasks.append(task)
-            state.greeted = true
-            let result: EngineJSON = .object(["taskID": .string(task.id)])
+            let result: EngineJSON
+            if forTomorrow {
+                state.tomorrow.append(task)
+                result = .object(["taskID": .string(task.id), "target": .string("tomorrow")])
+            } else {
+                state.takeCarriedFrogs()
+                state.tasks.append(task)
+                state.greeted = true
+                result = .object(["taskID": .string(task.id)])
+            }
             state.recordAppliedKey(envelope.key, result: result)
             return EngineOutcome(reply: .reply(id: id, result: result), mutated: true)
 

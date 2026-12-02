@@ -159,6 +159,11 @@ public enum GrannyLines {
     public static var addTaskConfirm: String { strings.addTaskConfirm }
     public static var cancelButton: String { strings.cancelButton }
     public static var taskAdded: String { strings.taskAdded }
+    public static var todaySegment: String { strings.todaySegment }
+    public static var tomorrowSegment: String { strings.tomorrowSegment }
+    public static var tomorrowEmpty: String { strings.tomorrowEmpty }
+    public static var tomorrowTaskAdded: String { strings.tomorrowTaskAdded }
+    public static var tomorrowHint: String { strings.tomorrowHint }
     public static func carryOver(tasks: [String]) -> String { strings.carryOver(tasks: tasks) }
     public static var carriedBadge: String { strings.carriedBadge }
     public static var streakHelp: String { strings.streakHelp }

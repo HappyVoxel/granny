@@ -384,6 +384,7 @@ struct ChatTurn: Identifiable, Equatable {
 
 final class GrannyViewModel: ObservableObject {
     @Published var tasks: [TaskItem] = []
+    @Published var tomorrow: [TaskItem] = []
     @Published var phase: Phase = .awaitingTasks
     @Published var dayOff = false
     @Published var streak = 0
@@ -414,6 +415,7 @@ final class GrannyViewModel: ObservableObject {
 
     func refresh(from context: GrannyContext) {
         tasks = context.store.state.tasks
+        tomorrow = context.store.state.tomorrow
         phase = context.phase()
         dayOff = context.store.state.dayOff
         streak = displayStreak(state: context.store.state)
@@ -941,6 +943,7 @@ struct TaskListView: View {
     var onToggle: (String) -> Void
     var onMarkAllDone: () -> Void
     var onAdd: (String, String?) -> Void
+    var onAddTomorrow: (String, String?) -> Void
     var onUpdateTask: (String, String, String?, String?, [String]) -> Void
     var onElaborate: (String, String?) async -> String?
     var onRemove: (String) -> Void
@@ -956,10 +959,15 @@ struct TaskListView: View {
     @State private var newTask = ""
     @State private var newDetail = ""
     @State private var editing: TaskItem?
+    @State private var showingTomorrow = false
     @FocusState private var addFocused: Bool
 
     private var hasDraft: Bool {
         !newTask.isEmpty || !newDetail.isEmpty
+    }
+
+    private var displayedTasks: [TaskItem] {
+        showingTomorrow ? viewModel.tomorrow : viewModel.tasks
     }
 
     var body: some View {
@@ -997,25 +1005,36 @@ struct TaskListView: View {
                 }
             }
 
+            HStack {
+                dayToggle
+                Spacer()
+            }
+
             Rectangle()
                 .fill(GrannyTheme.gold.opacity(0.45))
                 .frame(height: 1)
-                .padding(.top, 4)
 
-            List(viewModel.tasks) { task in
+            List(displayedTasks) { task in
                 HStack(alignment: .top, spacing: 10) {
-                    Button {
-                        onToggle(task.id)
-                    } label: {
-                        Image(systemName: task.done ? "checkmark.circle.fill" : "circle")
-                            .font(.system(size: 15))
-                            .foregroundStyle(GrannyTheme.gold)
+                    if showingTomorrow {
+                        Image(systemName: "circle.fill")
+                            .font(.system(size: 5))
+                            .foregroundStyle(GrannyTheme.gold.opacity(0.55))
+                            .frame(width: 15, height: 18)
+                    } else {
+                        Button {
+                            onToggle(task.id)
+                        } label: {
+                            Image(systemName: task.done ? "checkmark.circle.fill" : "circle")
+                                .font(.system(size: 15))
+                                .foregroundStyle(GrannyTheme.gold)
+                        }
+                        .buttonStyle(.plain)
+                        .pointingHandOnHover()
                     }
-                    .buttonStyle(.plain)
-                    .pointingHandOnHover()
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 5) {
-                            if task.carriedOver {
+                            if !showingTomorrow, task.carriedOver {
                                 Text("🐸")
                                     .font(.system(size: 13))
                                     .help(GrannyLines.carriedBadge)
@@ -1023,7 +1042,7 @@ struct TaskListView: View {
                             Text(task.title)
                                 .font(.system(size: 15, design: .serif))
                                 .foregroundStyle(GrannyTheme.text)
-                                .strikethrough(task.done)
+                                .strikethrough(!showingTomorrow && task.done)
                         }
                         if let detail = task.detail, !detail.isEmpty {
                             Text(detail)
@@ -1086,8 +1105,8 @@ struct TaskListView: View {
                     onCancel: { editing = nil })
             }
 
-            if viewModel.tasks.isEmpty {
-                Text(GrannyLines.tasksEmpty)
+            if displayedTasks.isEmpty {
+                Text(showingTomorrow ? GrannyLines.tomorrowEmpty : GrannyLines.tasksEmpty)
                     .font(.system(size: 13, design: .serif))
                     .italic()
                     .foregroundStyle(GrannyTheme.text.opacity(0.55))
@@ -1170,22 +1189,29 @@ struct TaskListView: View {
             }
 
             HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Button(GrannyLines.markAllDoneButton) { onMarkAllDone() }
-                        .buttonStyle(GrannyPrimaryButtonStyle())
-                        // "I'm done" claims the day, and the day is only paid
-                        // for by a round: without one the click could only be
-                        // refused, and a disabled control has no tooltip.
-                        .disabled(
-                            viewModel.tasks.isEmpty
-                                || viewModel.tasks.allSatisfy { $0.done }
-                                || viewModel.rounds == 0)
-                    if viewModel.rounds == 0, !viewModel.tasks.isEmpty,
-                       !viewModel.tasks.allSatisfy({ $0.done }) {
-                        Text(GrannyLines.markAllNeedsRound)
-                            .font(.system(size: 11, design: .serif))
-                            .italic()
-                            .foregroundStyle(GrannyTheme.text.opacity(0.5))
+                if showingTomorrow {
+                    Text(GrannyLines.tomorrowHint)
+                        .font(.system(size: 11, design: .serif))
+                        .italic()
+                        .foregroundStyle(GrannyTheme.text.opacity(0.5))
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Button(GrannyLines.markAllDoneButton) { onMarkAllDone() }
+                            .buttonStyle(GrannyPrimaryButtonStyle())
+                            // "I'm done" claims the day, and the day is only paid
+                            // for by a round: without one the click could only be
+                            // refused, and a disabled control has no tooltip.
+                            .disabled(
+                                viewModel.tasks.isEmpty
+                                    || viewModel.tasks.allSatisfy { $0.done }
+                                    || viewModel.rounds == 0)
+                        if viewModel.rounds == 0, !viewModel.tasks.isEmpty,
+                           !viewModel.tasks.allSatisfy({ $0.done }) {
+                            Text(GrannyLines.markAllNeedsRound)
+                                .font(.system(size: 11, design: .serif))
+                                .italic()
+                                .foregroundStyle(GrannyTheme.text.opacity(0.5))
+                        }
                     }
                 }
                 Spacer()
@@ -1213,11 +1239,53 @@ struct TaskListView: View {
         .onDisappear { onDraftChanged(false) }
     }
 
+    private var dayToggle: some View {
+        HStack(spacing: 4) {
+            daySegment(
+                label: GrannyLines.todaySegment,
+                selected: !showingTomorrow,
+                action: { showingTomorrow = false })
+            let tomorrowLabel = viewModel.tomorrow.isEmpty
+                ? GrannyLines.tomorrowSegment
+                : "\(GrannyLines.tomorrowSegment) (\(viewModel.tomorrow.count))"
+            daySegment(
+                label: tomorrowLabel,
+                selected: showingTomorrow,
+                action: { showingTomorrow = true })
+        }
+        .padding(3)
+        .background(
+            Capsule()
+                .fill(GrannyTheme.card.opacity(0.9))
+                .overlay(Capsule().stroke(GrannyTheme.hairline, lineWidth: 1)))
+    }
+
+    private func daySegment(
+        label: String, selected: Bool, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Text(label)
+                .font(.system(size: 11, weight: selected ? .semibold : .regular, design: .serif))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(
+                    Capsule().fill(selected ? GrannyTheme.gold.opacity(0.22) : Color.clear))
+                .foregroundStyle(selected ? GrannyTheme.gold : GrannyTheme.text.opacity(0.6))
+        }
+        .buttonStyle(.plain)
+        .pointingHandOnHover()
+    }
+
     private func commitAdd() {
         let text = newTask.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         let detail = newDetail.trimmingCharacters(in: .whitespacesAndNewlines)
-        onAdd(text, detail.isEmpty ? nil : detail)
+        let detailText = detail.isEmpty ? nil : detail
+        if showingTomorrow {
+            onAddTomorrow(text, detailText)
+        } else {
+            onAdd(text, detailText)
+        }
         newTask = ""
         newDetail = ""
         adding = false

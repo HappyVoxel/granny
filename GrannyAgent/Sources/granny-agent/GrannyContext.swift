@@ -353,11 +353,7 @@ final class GrannyContext {
         }
     }
 
-    /// Adds tasks after the list was submitted. The naive parse lands first
-    /// (instant feedback), then the same intake brain as the morning list
-    /// refines them in place - purpose, allowed surfaces, the lot. New open
-    /// work re-locks the door if the day was already rewarded.
-    func addTask(_ text: String, detail: String? = nil) {
+    private func parseQuickTasks(_ text: String, detail: String?) -> [TaskItem] {
         var naive = TaskParser.parse(text)
         let notes = detail?.trimmingCharacters(in: .whitespacesAndNewlines)
         let detailText = (notes?.isEmpty ?? true) ? nil : notes
@@ -370,6 +366,15 @@ final class GrannyContext {
                 return copy
             }
         }
+        return naive
+    }
+
+    /// Adds tasks after the list was submitted. The naive parse lands first
+    /// (instant feedback), then the same intake brain as the morning list
+    /// refines them in place - purpose, allowed surfaces, the lot. New open
+    /// work re-locks the door if the day was already rewarded.
+    func addTask(_ text: String, detail: String? = nil) {
+        let naive = parseQuickTasks(text, detail: detail)
         guard !naive.isEmpty else { return }
         var resumed = false
         mutate { state in
@@ -396,6 +401,28 @@ final class GrannyContext {
         }
     }
 
+    /// Plans tasks ahead for tomorrow without touching today's phase, blocks,
+    /// day-off state, or carried frogs. Promoted into today's list at rollover.
+    func addTomorrowTask(_ text: String, detail: String? = nil) {
+        let naive = parseQuickTasks(text, detail: detail)
+        guard !naive.isEmpty else { return }
+        mutate { state in
+            state.tomorrow.append(contentsOf: naive)
+        }
+        announce(GrannyLines.tomorrowTaskAdded)
+        assignSlots()
+
+        Task { [weak self] in
+            guard let self,
+                  let intake = await self.engine.parseIntake(text: text),
+                  !intake.tasks.isEmpty
+            else { return }
+            await MainActor.run {
+                self.replaceNaiveTomorrowTasks(naive, with: intake.tasks)
+            }
+        }
+    }
+
     /// Swaps the instantly-appended naive entries for the refined ones.
     /// If the user already acted on a naive entry while the model was
     /// thinking, their state wins and the swap is skipped.
@@ -407,6 +434,17 @@ final class GrannyContext {
                   stillThere.allSatisfy({ !$0.done }) else { return }
             state.tasks.removeAll { naiveIDs.contains($0.id) }
             state.tasks.append(contentsOf: refined)
+        }
+        assignSlots()
+    }
+
+    private func replaceNaiveTomorrowTasks(_ naive: [TaskItem], with refined: [TaskItem]) {
+        mutate { state in
+            let naiveIDs = Set(naive.map(\.id))
+            let stillThere = state.tomorrow.filter { naiveIDs.contains($0.id) }
+            guard stillThere.count == naive.count else { return }
+            state.tomorrow.removeAll { naiveIDs.contains($0.id) }
+            state.tomorrow.append(contentsOf: refined)
         }
         assignSlots()
     }
@@ -467,6 +505,7 @@ final class GrannyContext {
         mutate { state in
             state.tasks = droppingUnknownSlots(state.tasks, in: schedule)
             state.carried = droppingUnknownSlots(state.carried, in: schedule)
+            state.tomorrow = droppingUnknownSlots(state.tomorrow, in: schedule)
         }
         assignSlots()
     }
@@ -474,8 +513,11 @@ final class GrannyContext {
     /// The user moving a task off its proposed hour, or onto one.
     func assignSlot(taskID: String, slotID: String?) {
         mutate { state in
-            guard let index = state.tasks.firstIndex(where: { $0.id == taskID }) else { return }
-            state.tasks[index].slotID = slotID
+            if let index = state.tasks.firstIndex(where: { $0.id == taskID }) {
+                state.tasks[index].slotID = slotID
+            } else if let index = state.tomorrow.firstIndex(where: { $0.id == taskID }) {
+                state.tomorrow[index].slotID = slotID
+            }
         }
     }
 
@@ -485,13 +527,20 @@ final class GrannyContext {
     /// slot even if the wording changes.
     private func assignSlots() {
         guard !schedule.slots.isEmpty else { return }
-        let pending = store.state.tasks.filter { !$0.done && $0.slotID == nil }
-        let proposal = proposeSlots(for: pending, in: schedule)
-        guard !proposal.isEmpty else { return }
+        let pendingToday = store.state.tasks.filter { !$0.done && $0.slotID == nil }
+        let proposalToday = proposeSlots(for: pendingToday, in: schedule)
+        let pendingTomorrow = store.state.tomorrow.filter { $0.slotID == nil }
+        let proposalTomorrow = proposeSlots(for: pendingTomorrow, in: schedule)
+        guard !proposalToday.isEmpty || !proposalTomorrow.isEmpty else { return }
         mutate { state in
             for index in state.tasks.indices {
-                if let slot = proposal[state.tasks[index].id] {
+                if let slot = proposalToday[state.tasks[index].id] {
                     state.tasks[index].slotID = slot
+                }
+            }
+            for index in state.tomorrow.indices {
+                if let slot = proposalTomorrow[state.tomorrow[index].id] {
+                    state.tomorrow[index].slotID = slot
                 }
             }
         }
@@ -501,11 +550,17 @@ final class GrannyContext {
     /// frog is not coming back". The next tick recomputes the phase, so
     /// removing the last open task can flip the day to rewarded.
     func removeTask(taskID: String) {
+        var affectedToday = false
         mutate { state in
+            let beforeToday = state.tasks.count + state.carried.count
             state.tasks.removeAll { $0.id == taskID }
             state.carried.removeAll { $0.id == taskID }
+            affectedToday = (state.tasks.count + state.carried.count) != beforeToday
+            state.tomorrow.removeAll { $0.id == taskID }
         }
-        scheduler.tick()
+        if affectedToday {
+            scheduler.tick()
+        }
     }
 
     /// Rewrites a task's words (and, when the editor touched them, its
@@ -521,18 +576,29 @@ final class GrannyContext {
         guard !trimmed.isEmpty else { return }
         let purposeText = purpose?.trimmingCharacters(in: .whitespacesAndNewlines)
         let original = store.state.tasks.first { $0.id == taskID }
+            ?? store.state.tomorrow.first { $0.id == taskID }
         let purposeEdited = (purposeText ?? "") != (original?.purpose ?? "")
         let surfacesEdited = surfaces != (original?.allowedSurfaces ?? [])
         let detailText = detail?.trimmingCharacters(in: .whitespacesAndNewlines)
 
+        var affectedToday = false
         mutate { state in
-            guard let index = state.tasks.firstIndex(where: { $0.id == taskID }) else { return }
-            state.tasks[index].title = trimmed
-            state.tasks[index].purpose = (purposeText?.isEmpty ?? true) ? nil : purposeText
-            state.tasks[index].detail = (detailText?.isEmpty ?? true) ? nil : detailText
-            state.tasks[index].allowedSurfaces = surfaces
+            if let index = state.tasks.firstIndex(where: { $0.id == taskID }) {
+                state.tasks[index].title = trimmed
+                state.tasks[index].purpose = (purposeText?.isEmpty ?? true) ? nil : purposeText
+                state.tasks[index].detail = (detailText?.isEmpty ?? true) ? nil : detailText
+                state.tasks[index].allowedSurfaces = surfaces
+                affectedToday = true
+            } else if let index = state.tomorrow.firstIndex(where: { $0.id == taskID }) {
+                state.tomorrow[index].title = trimmed
+                state.tomorrow[index].purpose = (purposeText?.isEmpty ?? true) ? nil : purposeText
+                state.tomorrow[index].detail = (detailText?.isEmpty ?? true) ? nil : detailText
+                state.tomorrow[index].allowedSurfaces = surfaces
+            }
         }
-        scheduler.tick()
+        if affectedToday {
+            scheduler.tick()
+        }
 
         Task { [weak self] in
             guard let self else { return }
@@ -571,10 +637,15 @@ final class GrannyContext {
         _ refined: TaskItem, to taskID: String, purposeEdited: Bool, surfacesEdited: Bool
     ) {
         mutate { state in
-            guard let index = state.tasks.firstIndex(where: { $0.id == taskID }) else { return }
-            state.tasks[index] = TaskParser.refined(
-                state.tasks[index], with: refined,
-                purposeEdited: purposeEdited, surfacesEdited: surfacesEdited)
+            if let index = state.tasks.firstIndex(where: { $0.id == taskID }) {
+                state.tasks[index] = TaskParser.refined(
+                    state.tasks[index], with: refined,
+                    purposeEdited: purposeEdited, surfacesEdited: surfacesEdited)
+            } else if let index = state.tomorrow.firstIndex(where: { $0.id == taskID }) {
+                state.tomorrow[index] = TaskParser.refined(
+                    state.tomorrow[index], with: refined,
+                    purposeEdited: purposeEdited, surfacesEdited: surfacesEdited)
+            }
         }
     }
 

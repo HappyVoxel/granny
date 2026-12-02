@@ -391,11 +391,13 @@ export class GrannyDurableRuntime {
 
     const taskAddTool = defineTool({
       name: "state_task_add",
-      description: "Propose adding a concrete task to today's notebook.",
+      description:
+        "Propose adding a concrete task to today's notebook or tomorrow's plan (target: 'today' | 'tomorrow', default 'today').",
       parameters: obj({
         title: str(),
         detail: opt(str()),
         slotID: opt(str()),
+        target: opt(str()),
       }),
       replay: "unsafe",
       execute: async (args, api) => {
@@ -404,6 +406,7 @@ export class GrannyDurableRuntime {
             title: args.title,
             ...(args.detail ? { detail: args.detail } : {}),
             ...(args.slotID ? { slotID: args.slotID } : {}),
+            ...(args.target ? { target: args.target } : {}),
           };
           const res = await options.transport.callCapability("state.task.add", params, {
             key: api.callId,

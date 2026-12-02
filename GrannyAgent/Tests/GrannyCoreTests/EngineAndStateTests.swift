@@ -360,6 +360,56 @@ final class EngineAndStateTests: XCTestCase {
         XCTAssertEqual(first.action, second.action)
     }
 
+    func testRolloverPromotesTomorrowTasksAndKeepsStreakClean() {
+        let url = tempStoreURL()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let calendar = Calendar(identifier: .gregorian)
+        let store = StateStore(url: url, calendar: calendar)
+        store.update { state in
+            state.date = self.day(-1, calendar: calendar)
+            state.tasks = [TaskItem(title: "finished today", done: true)]
+            state.tomorrow = [TaskItem(title: "ship spec", slotID: "morning", detail: "draft v1")]
+            state.pomodoro = PomodoroRun(finished: 1)
+            state.streak = 1
+            state.streakDay = self.day(-2, calendar: calendar)
+        }
+        // Planning tomorrow must not break today's rewarded status.
+        XCTAssertTrue(store.state.allDone)
+        XCTAssertTrue(store.state.rewarded)
+
+        let event = store.rolloverIfNeeded(now: Date())
+        XCTAssertEqual(event, .kept(2))
+        XCTAssertEqual(store.state.tasks.map(\.title), ["ship spec"])
+        XCTAssertEqual(store.state.tasks.first?.detail, "draft v1")
+        XCTAssertEqual(store.state.tasks.first?.slotID, "morning")
+        XCTAssertEqual(store.state.tasks.first?.carriedOver, false)
+        XCTAssertEqual(store.state.tasks.first?.done, false)
+        XCTAssertTrue(store.state.tomorrow.isEmpty)
+        XCTAssertTrue(store.state.carried.isEmpty)
+        XCTAssertTrue(store.state.greeted, "planned list skips redundant morning intake")
+
+        let logged = RhythmLog.read(store.logURL)
+        XCTAssertEqual(logged.first?.tasksDone, 1)
+        XCTAssertEqual(logged.first?.tasksOpen, 0)
+    }
+
+    func testRolloverWithTomorrowAndFrogsKeepsGreetingOpen() {
+        let url = tempStoreURL()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let calendar = Calendar(identifier: .gregorian)
+        let store = StateStore(url: url, calendar: calendar)
+        store.update { state in
+            state.date = self.day(-1, calendar: calendar)
+            state.tasks = [TaskItem(title: "unfinished frog", done: false)]
+            state.tomorrow = [TaskItem(title: "planned work")]
+        }
+
+        store.rolloverIfNeeded(now: Date())
+        XCTAssertEqual(store.state.carried.map(\.title), ["unfinished frog"])
+        XCTAssertEqual(store.state.tasks.map(\.title), ["planned work"])
+        XCTAssertFalse(store.state.greeted, "carried frogs still need to be surfaced")
+    }
+
     func testEngineCacheClears() async {
         let engine = DecisionEngine(config: GrannyConfig())
         _ = await engine.decide(url: "https://www.reddit.com/r/swift", title: nil, tasks: [], phase: .working)
