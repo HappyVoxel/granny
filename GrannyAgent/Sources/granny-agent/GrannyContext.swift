@@ -88,7 +88,8 @@ final class GrannyContext {
         // stages.
         scheduler.onDayRollover = { [weak self] in
             self?.startPomodoroDay()
-            self?.refreshCalendar(force: true)
+            DeviceContextCollector.invalidateCache()
+            self?.refreshCalendar()
         }
         scheduler.pomodoroRunning = { [unowned self] in self.pomodoroRunning }
         scheduler.onSlotEntered = { [weak self] params in
@@ -1002,13 +1003,13 @@ final class GrannyContext {
         let calendar = store.calendar
         let ignored = config.ignoredCalendars
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let authorized = DeviceContextCollector.hasCalendarAccess
+            let status = DeviceContextCollector.calendarAccessStatus
             let events = DeviceContextCollector.todayCalendarEvents(
                 calendar: calendar,
                 ignoredCalendars: ignored)
             DispatchQueue.main.async {
                 guard let self, self.calendarRefreshGen == gen else { return }
-                self.viewModel.calendarAuthorized = authorized
+                self.viewModel.calendarStatus = status
                 self.viewModel.calendarEvents = events
             }
         }

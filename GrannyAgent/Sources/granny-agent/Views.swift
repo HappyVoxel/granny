@@ -1,4 +1,5 @@
 import AppKit
+import EventKit
 import SwiftUI
 import GrannyCore
 
@@ -409,7 +410,7 @@ final class GrannyViewModel: ObservableObject {
     @Published var slots: [ScheduleSlot] = []
     @Published var tags: [SlotTag] = []
     @Published var calendarEvents: [EngineDeviceContext.CalendarEvent] = []
-    @Published var calendarAuthorized = false
+    @Published var calendarStatus: EKAuthorizationStatus = .notDetermined
     @Published var chatTurns: [ChatTurn] = []
     @Published var activeChatRunID: String?
     @Published var chatReasoning = false

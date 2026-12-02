@@ -179,7 +179,7 @@ struct GrannyRootView: View {
             tags: context.tags,
             today: viewModel.tasks,
             meetings: viewModel.calendarEvents,
-            calendarAuthorized: viewModel.calendarAuthorized,
+            calendarStatus: viewModel.calendarStatus,
             onRequestCalendar: { [weak context] in context?.requestCalendarAccess() },
             onSave: { slots, tags in onScheduleSave(slots, tags) },
             onCancel: { tabs.current = .notebook })

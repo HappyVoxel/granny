@@ -27,7 +27,8 @@ enum DeviceContextCollector {
     private static var cachedEvents: (value: [EngineDeviceContext.CalendarEvent], ignored: Set<String>, at: Date)?
 
     static var calendarAccessStatus: EKAuthorizationStatus {
-        EKEventStore.authorizationStatus(for: .event)
+        if envOverrideSnapshot() != nil { return .fullAccess }
+        return EKEventStore.authorizationStatus(for: .event)
     }
 
     static var hasCalendarAccess: Bool {
@@ -49,6 +50,7 @@ enum DeviceContextCollector {
 
     @discardableResult
     static func requestCalendarAccess() async -> Bool {
+        if envOverrideSnapshot() != nil { return true }
         let store = EKEventStore()
         let granted = (try? await store.requestFullAccessToEvents()) ?? false
         if granted { invalidateCache() }
@@ -65,7 +67,7 @@ enum DeviceContextCollector {
     }
 
     static func availableCalendars() -> [CalendarSource] {
-        guard hasCalendarAccess else { return [] }
+        guard envOverrideSnapshot() == nil, hasCalendarAccess else { return [] }
         let store = EKEventStore()
         return store.calendars(for: .event)
             .map { cal in

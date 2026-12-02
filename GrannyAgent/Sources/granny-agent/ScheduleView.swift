@@ -1,4 +1,5 @@
 import AppKit
+import EventKit
 import SwiftUI
 import GrannyCore
 
@@ -8,7 +9,7 @@ import GrannyCore
 struct ScheduleView: View {
     var today: [TaskItem]
     var meetings: [EngineDeviceContext.CalendarEvent]
-    var calendarAuthorized: Bool
+    var calendarStatus: EKAuthorizationStatus
     var onRequestCalendar: () -> Void
     var onSave: ([ScheduleSlot], [SlotTag]) -> Void
     var onCancel: () -> Void
@@ -29,14 +30,14 @@ struct ScheduleView: View {
         tags: [SlotTag],
         today: [TaskItem],
         meetings: [EngineDeviceContext.CalendarEvent] = [],
-        calendarAuthorized: Bool = false,
+        calendarStatus: EKAuthorizationStatus = .notDetermined,
         onRequestCalendar: @escaping () -> Void = {},
         onSave: @escaping ([ScheduleSlot], [SlotTag]) -> Void,
         onCancel: @escaping () -> Void
     ) {
         self.today = today
         self.meetings = meetings
-        self.calendarAuthorized = calendarAuthorized
+        self.calendarStatus = calendarStatus
         self.onRequestCalendar = onRequestCalendar
         self.onSave = onSave
         self.onCancel = onCancel
@@ -376,9 +377,8 @@ struct ScheduleView: View {
                 .font(.system(size: 11, weight: .semibold, design: .serif))
                 .tracking(3)
                 .foregroundStyle(GrannyTheme.gold)
-            if !calendarAuthorized {
-                let status = DeviceContextCollector.calendarAccessStatus
-                if status == .notDetermined {
+            if calendarStatus != .fullAccess {
+                if calendarStatus == .notDetermined {
                     Button(GrannyLines.settingsCalendarConnect) { onRequestCalendar() }
                         .buttonStyle(GrannySecondaryButtonStyle())
                         .pointingHandOnHover()
