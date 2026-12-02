@@ -147,7 +147,7 @@ if arguments.contains("--serve") {
             deviceContextProvider: {
                 DeviceContextCollector.snapshot(
                     calendar: store.calendar,
-                    ignoredCalendars: GrannyConfig.load().ignoredCalendars)
+                    ignoredCalendars: config.ignoredCalendars)
             },
             traceProvider: { TraceClient(config: GrannyConfig.load().langfuse) },
             onStartRound: { onMain { pomodoro.startRound() } })

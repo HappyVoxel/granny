@@ -21,8 +21,10 @@ enum DeviceContextCollector {
     /// Short TTL so proactive `wait.probe` polls do not turn into a continuous
     /// `osascript` + `EKEventStore` loop.
     private static let cacheTTL: TimeInterval = 5
+    private static let calendarCacheTTL: TimeInterval = 30
     private static let cacheLock = NSLock()
     private static var cached: (value: EngineDeviceContext, ignored: Set<String>, at: Date)?
+    private static var cachedEvents: (value: [EngineDeviceContext.CalendarEvent], ignored: Set<String>, at: Date)?
 
     static var calendarAccessStatus: EKAuthorizationStatus {
         EKEventStore.authorizationStatus(for: .event)
@@ -35,6 +37,7 @@ enum DeviceContextCollector {
     static func invalidateCache() {
         cacheLock.lock()
         cached = nil
+        cachedEvents = nil
         cacheLock.unlock()
     }
 
@@ -139,11 +142,22 @@ enum DeviceContextCollector {
         guard hasCalendarAccess else {
             return []
         }
+        let ignored = Set(ignoredCalendars)
+        cacheLock.lock()
+        if let hit = cachedEvents,
+           hit.ignored == ignored,
+           abs(now.timeIntervalSince(hit.at)) < calendarCacheTTL
+        {
+            let value = hit.value
+            cacheLock.unlock()
+            return value
+        }
+        cacheLock.unlock()
+
         let start = calendar.startOfDay(for: now)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start) else {
             return []
         }
-        let ignored = Set(ignoredCalendars)
         let store = EKEventStore()
         let calendars: [EKCalendar]? = ignored.isEmpty
             ? nil
@@ -151,13 +165,16 @@ enum DeviceContextCollector {
                 !ignored.contains(cal.calendarIdentifier) && !ignored.contains(cal.title)
             }
         if let calendars, calendars.isEmpty {
+            cacheLock.lock()
+            cachedEvents = ([], ignored, now)
+            cacheLock.unlock()
             return []
         }
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: calendars)
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        return store.events(matching: predicate)
+        let events = store.events(matching: predicate)
             .filter { event in
                 guard event.status != .canceled else { return false }
                 let declined = event.attendees?.contains {
@@ -174,5 +191,9 @@ enum DeviceContextCollector {
                     allDay: event.isAllDay,
                     calendar: event.calendar?.title)
             }
+        cacheLock.lock()
+        cachedEvents = (events, ignored, now)
+        cacheLock.unlock()
+        return events
     }
 }

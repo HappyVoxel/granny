@@ -9,6 +9,7 @@ import GrannyCore
 /// except the calls the app itself makes.
 struct SettingsView: View {
     let config: GrannyConfig
+    var onCalendarAccessChanged: () -> Void
     var onSave: (GrannyConfig) -> Void
     var onCancel: () -> Void
 
@@ -35,16 +36,22 @@ struct SettingsView: View {
     @State private var blockedDomains: [String]
     @State private var allowedSites: [String]
     @State private var ignoredCalendars: [String]
-    @State private var calendarStatus: EKAuthorizationStatus = DeviceContextCollector.calendarAccessStatus
-    @State private var availableCalendars: [DeviceContextCollector.CalendarSource] = DeviceContextCollector.availableCalendars()
+    @State private var calendarStatus: EKAuthorizationStatus = .notDetermined
+    @State private var availableCalendars: [DeviceContextCollector.CalendarSource] = []
     @State private var newBlockedSite = ""
     @State private var newAllowedSite = ""
     @State private var appsExpanded = false
     @State private var blockedExpanded = false
     @State private var allowedExpanded = false
 
-    init(config: GrannyConfig, onSave: @escaping (GrannyConfig) -> Void, onCancel: @escaping () -> Void) {
+    init(
+        config: GrannyConfig,
+        onCalendarAccessChanged: @escaping () -> Void = {},
+        onSave: @escaping (GrannyConfig) -> Void,
+        onCancel: @escaping () -> Void
+    ) {
         self.config = config
+        self.onCalendarAccessChanged = onCalendarAccessChanged
         self.onSave = onSave
         self.onCancel = onCancel
         _openRouterKey = State(initialValue: config.openRouterKey ?? "")
@@ -182,8 +189,8 @@ struct SettingsView: View {
                                 Task {
                                     _ = await DeviceContextCollector.requestCalendarAccess()
                                     await MainActor.run {
-                                        calendarStatus = DeviceContextCollector.calendarAccessStatus
-                                        availableCalendars = DeviceContextCollector.availableCalendars()
+                                        reloadCalendarState()
+                                        onCalendarAccessChanged()
                                     }
                                 }
                             }
@@ -200,6 +207,7 @@ struct SettingsView: View {
                             .pointingHandOnHover()
                         }
                     }
+                    .task { reloadCalendarState() }
 
                     card(
                         GrannyLines.settingsPomodoroGroup,
@@ -562,6 +570,11 @@ struct SettingsView: View {
                 ?? bundleID
         }
         return GrannyConfig.defaultEntertainmentAppNames[bundleID] ?? bundleID
+    }
+
+    private func reloadCalendarState() {
+        calendarStatus = DeviceContextCollector.calendarAccessStatus
+        availableCalendars = DeviceContextCollector.availableCalendars()
     }
 
     private func build() -> GrannyConfig {

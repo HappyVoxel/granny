@@ -68,7 +68,12 @@ struct GrannyRootView: View {
         .grannyWindowBackdrop()
         .foregroundStyle(GrannyTheme.text)
         .frame(minWidth: 640, idealWidth: 760, minHeight: 520, idealHeight: 660)
-        .onChange(of: tabs.current) { _, tab in visited.insert(tab) }
+        .onChange(of: tabs.current) { _, tab in
+            visited.insert(tab)
+            if tab == .timetable {
+                context.refreshCalendar(force: true)
+            }
+        }
     }
 
     /// A capsule of tabs, the way a utility app wears them: the mark at the
@@ -179,6 +184,7 @@ struct GrannyRootView: View {
     private var settingsTab: some View {
         SettingsView(
             config: context.config,
+            onCalendarAccessChanged: { [weak context] in context?.refreshCalendar(force: true) },
             onSave: onSettingsSave,
             onCancel: { tabs.current = .notebook })
     }

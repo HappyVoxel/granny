@@ -393,6 +393,10 @@ public struct EngineDeviceContext: Codable, Equatable, Sendable {
             self.calendar = calendar
         }
 
+        public var stableID: String {
+            "\(startAt)|\(endAt)|\(title)|\(calendar ?? "")"
+        }
+
         /// Local clock span ("09:00–10:00") for display in the timetable, or
         /// nil for all-day / unparseable ISO-8601 timestamps.
         public func clockRange(in localCalendar: Calendar = .current) -> String? {

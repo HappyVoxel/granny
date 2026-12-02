@@ -398,7 +398,7 @@ struct ScheduleView: View {
                     .italic()
                     .foregroundStyle(captionStyle)
             } else {
-                ForEach(Array(meetings.enumerated()), id: \.offset) { _, event in
+                ForEach(meetings, id: \.stableID) { event in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(event.clockRange() ?? GrannyLines.scheduleMeetingsAllDay)
                             .font(.system(size: 11, weight: .semibold, design: .monospaced))

@@ -426,10 +426,6 @@ final class GrannyViewModel: ObservableObject {
         rhythm = context.rhythmReport
         slots = context.schedule.sorted
         tags = context.tags
-        calendarAuthorized = DeviceContextCollector.hasCalendarAccess
-        calendarEvents = DeviceContextCollector.todayCalendarEvents(
-            calendar: context.store.calendar,
-            ignoredCalendars: GrannyConfig.load().ignoredCalendars)
         if let status = context.engineServer?.currentStatus, case .ready = status {
             engineReady = true
         } else {

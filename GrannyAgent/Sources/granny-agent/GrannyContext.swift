@@ -75,6 +75,7 @@ final class GrannyContext {
             voices: Speaker.systemVoices())
         block.onError = { message in postNotification(body: message) }
         viewModel.refresh(from: self)
+        refreshCalendar()
         // Idle, the tomato wears the stage that a click would start.
         pomodoroRemaining = TimeInterval(store.state.pomodoro.minutes(config.pomodoro) * 60)
         syncPomodoro()
@@ -989,17 +990,32 @@ final class GrannyContext {
         }
     }
 
-    func requestCalendarAccess() {
-        Task { [weak self] in
-            _ = await DeviceContextCollector.requestCalendarAccess()
-            await MainActor.run {
+    func refreshCalendar(force: Bool = false) {
+        if force { DeviceContextCollector.invalidateCache() }
+        let calendar = store.calendar
+        let ignored = config.ignoredCalendars
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let authorized = DeviceContextCollector.hasCalendarAccess
+            let events = DeviceContextCollector.todayCalendarEvents(
+                calendar: calendar,
+                ignoredCalendars: ignored)
+            DispatchQueue.main.async {
                 guard let self else { return }
-                self.viewModel.refresh(from: self)
+                self.viewModel.calendarAuthorized = authorized
+                self.viewModel.calendarEvents = events
             }
         }
     }
 
+    func requestCalendarAccess() {
+        Task { @MainActor [weak self] in
+            _ = await DeviceContextCollector.requestCalendarAccess()
+            self?.refreshCalendar(force: true)
+        }
+    }
+
     private func startEngineServer() {
+        let ignoredCalendars = config.ignoredCalendars
         let server = EngineServer(
             configProvider: { GrannyConfig.load() },
             stateStore: store,
@@ -1008,7 +1024,7 @@ final class GrannyContext {
             deviceContextProvider: { [unowned self] in
                 DeviceContextCollector.snapshot(
                     calendar: self.store.calendar,
-                    ignoredCalendars: GrannyConfig.load().ignoredCalendars)
+                    ignoredCalendars: ignoredCalendars)
             },
             traceProvider: { [weak self] in self?.trace },
             onStartRound: { [weak self] in

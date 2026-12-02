@@ -300,7 +300,11 @@ export class GrannyDurableRuntime {
             if (!alreadyRecorded && !probeSkip && proactiveHandle) {
               // Call submit(tx, ...) before any table write in this commit so
               // the proactive turn admission and intent record commit atomically.
-              const prompt = buildProactiveIntentPrompt(task.input, doc.continuitySummary);
+              const prompt = buildProactiveIntentPrompt(
+                task.input,
+                doc.continuitySummary,
+                new Date(nowFn()).toISOString(),
+              );
               await proactiveHandle.submit(tx, {
                 type: "input",
                 content: prompt,
@@ -1102,6 +1106,7 @@ export class GrannyDurableRuntime {
       const continuity = snap?.continuitySummary ?? "";
       const prompt = [
         `Domain event: ${event}`,
+        `Current time (UTC): ${new Date(this.nowFn()).toISOString()}`,
         `Event params: ${JSON.stringify(params)}`,
         `Current state: ${JSON.stringify(state)}`,
         continuity ? `Previous continuity summary: ${continuity}` : "Previous continuity summary: (none)",
@@ -1226,9 +1231,14 @@ async function evaluateWaitProbe(
   return undefined;
 }
 
-function buildProactiveIntentPrompt(input: ScheduledIntentInput, continuity: string): string {
+function buildProactiveIntentPrompt(
+  input: ScheduledIntentInput,
+  continuity: string,
+  nowISO: string,
+): string {
   return [
     `Scheduled intent fired (${input.kind}): ${input.note}`,
+    `Current time (UTC): ${nowISO}`,
     continuity ? `Previous continuity summary: ${continuity}` : "Previous continuity summary: (none)",
     "Check state_read (and device_context if relevant) and decide whether one short notify_speak nudge is needed.",
   ].join("\n");
