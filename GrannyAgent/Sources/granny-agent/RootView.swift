@@ -68,7 +68,17 @@ struct GrannyRootView: View {
         .grannyWindowBackdrop()
         .foregroundStyle(GrannyTheme.text)
         .frame(minWidth: 640, idealWidth: 760, minHeight: 520, idealHeight: 660)
-        .onChange(of: tabs.current) { _, tab in visited.insert(tab) }
+        .onChange(of: tabs.current) { _, tab in
+            visited.insert(tab)
+            if tab == .timetable {
+                context.refreshCalendar(force: true)
+            }
+        }
+        // Access can be granted in System Settings while granny runs, and the
+        // day rolls over under an open timetable: re-read on every activation.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            context.refreshCalendar(force: true)
+        }
     }
 
     /// A capsule of tabs, the way a utility app wears them: the mark at the
@@ -167,7 +177,10 @@ struct GrannyRootView: View {
         ScheduleView(
             initial: context.schedule.slots,
             tags: context.tags,
-            today: context.store.state.tasks,
+            today: viewModel.tasks,
+            meetings: viewModel.calendarEvents,
+            calendarStatus: viewModel.calendarStatus,
+            onRequestCalendar: { [weak context] in context?.requestCalendarAccess() },
             onSave: { slots, tags in onScheduleSave(slots, tags) },
             onCancel: { tabs.current = .notebook })
     }
@@ -176,6 +189,7 @@ struct GrannyRootView: View {
     private var settingsTab: some View {
         SettingsView(
             config: context.config,
+            onCalendarAccessChanged: { [weak context] in context?.refreshCalendar(force: true) },
             onSave: onSettingsSave,
             onCancel: { tabs.current = .notebook })
     }

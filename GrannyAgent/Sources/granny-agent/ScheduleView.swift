@@ -1,4 +1,5 @@
 import AppKit
+import EventKit
 import SwiftUI
 import GrannyCore
 
@@ -7,6 +8,9 @@ import GrannyCore
 /// hour, and granny puts the day's tasks inside those names.
 struct ScheduleView: View {
     var today: [TaskItem]
+    var meetings: [EngineDeviceContext.CalendarEvent]
+    var calendarStatus: EKAuthorizationStatus
+    var onRequestCalendar: () -> Void
     var onSave: ([ScheduleSlot], [SlotTag]) -> Void
     var onCancel: () -> Void
 
@@ -25,10 +29,16 @@ struct ScheduleView: View {
         initial: [ScheduleSlot],
         tags: [SlotTag],
         today: [TaskItem],
+        meetings: [EngineDeviceContext.CalendarEvent] = [],
+        calendarStatus: EKAuthorizationStatus = .notDetermined,
+        onRequestCalendar: @escaping () -> Void = {},
         onSave: @escaping ([ScheduleSlot], [SlotTag]) -> Void,
         onCancel: @escaping () -> Void
     ) {
         self.today = today
+        self.meetings = meetings
+        self.calendarStatus = calendarStatus
+        self.onRequestCalendar = onRequestCalendar
         self.onSave = onSave
         self.onCancel = onCancel
         _draft = State(initialValue: initial)
@@ -53,9 +63,11 @@ struct ScheduleView: View {
             hairline
             HStack(alignment: .top, spacing: 18) {
                 slots.frame(maxWidth: .infinity, alignment: .topLeading)
-                VStack(spacing: 14) {
-                    todayCard
-                    Spacer(minLength: 0)
+                ScrollView {
+                    VStack(spacing: 14) {
+                        todayCard
+                        calendarCard
+                    }
                 }
                 .frame(width: 250)
             }
@@ -348,6 +360,56 @@ struct ScheduleView: View {
                                 .font(.system(size: 13, design: .serif))
                                 .foregroundStyle(task.done ? captionStyle : GrannyTheme.text)
                                 .strikethrough(task.done, color: captionStyle)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .grannyCard(cornerRadius: 12)
+    }
+
+    private var calendarCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(GrannyLines.scheduleMeetingsTitle)
+                .font(.system(size: 11, weight: .semibold, design: .serif))
+                .tracking(3)
+                .foregroundStyle(GrannyTheme.gold)
+            if calendarStatus != .fullAccess {
+                if calendarStatus == .notDetermined {
+                    Button(GrannyLines.settingsCalendarConnect) { onRequestCalendar() }
+                        .buttonStyle(GrannySecondaryButtonStyle())
+                        .pointingHandOnHover()
+                } else {
+                    Text(GrannyLines.settingsCalendarDenied)
+                        .font(.system(size: 11, design: .serif))
+                        .foregroundStyle(captionStyle)
+                    Button(GrannyLines.settingsCalendarOpenSystem) {
+                        DeviceContextCollector.openCalendarPrivacySettings()
+                    }
+                    .buttonStyle(GrannySecondaryButtonStyle())
+                    .pointingHandOnHover()
+                }
+            } else if meetings.isEmpty {
+                Text(GrannyLines.scheduleMeetingsEmpty)
+                    .font(.system(size: 12, design: .serif))
+                    .italic()
+                    .foregroundStyle(captionStyle)
+            } else {
+                ForEach(meetings, id: \.stableID) { event in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(event.clockRange() ?? GrannyLines.scheduleMeetingsAllDay)
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(GrannyTheme.gold)
+                        Text(event.title)
+                            .font(.system(size: 13, design: .serif))
+                            .foregroundStyle(GrannyTheme.text)
+                        if let cal = event.calendar, !cal.isEmpty {
+                            Text(cal)
+                                .font(.system(size: 10, design: .serif))
+                                .foregroundStyle(captionStyle)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

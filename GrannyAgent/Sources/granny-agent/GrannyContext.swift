@@ -75,6 +75,7 @@ final class GrannyContext {
             voices: Speaker.systemVoices())
         block.onError = { message in postNotification(body: message) }
         viewModel.refresh(from: self)
+        refreshCalendar()
         // Idle, the tomato wears the stage that a click would start.
         pomodoroRemaining = TimeInterval(store.state.pomodoro.minutes(config.pomodoro) * 60)
         syncPomodoro()
@@ -85,7 +86,11 @@ final class GrannyContext {
         // was deep work too - which is exactly what a running round looks
         // like, and why the clock is reset here instead of by comparing
         // stages.
-        scheduler.onDayRollover = { [weak self] in self?.startPomodoroDay() }
+        scheduler.onDayRollover = { [weak self] in
+            self?.startPomodoroDay()
+            DeviceContextCollector.invalidateCache()
+            self?.refreshCalendar()
+        }
         scheduler.pomodoroRunning = { [unowned self] in self.pomodoroRunning }
         scheduler.onSlotEntered = { [weak self] params in
             self?.engineServer?.push(domainEvent: .slotEntered, params: params)
@@ -989,14 +994,45 @@ final class GrannyContext {
         }
     }
 
+    private var calendarRefreshGen = 0
+
+    func refreshCalendar(force: Bool = false) {
+        if force { DeviceContextCollector.invalidateEventsCache() }
+        calendarRefreshGen &+= 1
+        let gen = calendarRefreshGen
+        let calendar = store.calendar
+        let ignored = config.ignoredCalendars
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let status = DeviceContextCollector.calendarAccessStatus
+            let events = DeviceContextCollector.todayCalendarEvents(
+                calendar: calendar,
+                ignoredCalendars: ignored)
+            DispatchQueue.main.async {
+                guard let self, self.calendarRefreshGen == gen else { return }
+                self.viewModel.calendarStatus = status
+                self.viewModel.calendarEvents = events
+            }
+        }
+    }
+
+    func requestCalendarAccess() {
+        Task { @MainActor [weak self] in
+            _ = await DeviceContextCollector.requestCalendarAccess()
+            self?.refreshCalendar(force: true)
+        }
+    }
+
     private func startEngineServer() {
+        let ignoredCalendars = config.ignoredCalendars
         let server = EngineServer(
             configProvider: { GrannyConfig.load() },
             stateStore: store,
             enforcementProvider: { [unowned self] in self.blocksEnforced() },
             pomodoroProvider: { [unowned self] in (self.pomodoroRunning, self.pomodoroRemaining) },
             deviceContextProvider: { [unowned self] in
-                DeviceContextCollector.snapshot(calendar: self.store.calendar)
+                DeviceContextCollector.snapshot(
+                    calendar: self.store.calendar,
+                    ignoredCalendars: ignoredCalendars)
             },
             traceProvider: { [weak self] in self?.trace },
             onStartRound: { [weak self] in

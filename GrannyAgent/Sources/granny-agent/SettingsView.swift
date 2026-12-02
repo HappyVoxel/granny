@@ -1,4 +1,5 @@
 import AppKit
+import EventKit
 import SwiftUI
 import UniformTypeIdentifiers
 import GrannyCore
@@ -8,6 +9,7 @@ import GrannyCore
 /// except the calls the app itself makes.
 struct SettingsView: View {
     let config: GrannyConfig
+    var onCalendarAccessChanged: () -> Void
     var onSave: (GrannyConfig) -> Void
     var onCancel: () -> Void
 
@@ -33,14 +35,24 @@ struct SettingsView: View {
     @State private var entertainmentApps: [String]
     @State private var blockedDomains: [String]
     @State private var allowedSites: [String]
+    @State private var ignoredCalendars: [String]
+    @State private var calendarStatus: EKAuthorizationStatus = .notDetermined
+    @State private var availableCalendars: [DeviceContextCollector.CalendarSource] = []
+    @State private var calendarReloadGen = 0
     @State private var newBlockedSite = ""
     @State private var newAllowedSite = ""
     @State private var appsExpanded = false
     @State private var blockedExpanded = false
     @State private var allowedExpanded = false
 
-    init(config: GrannyConfig, onSave: @escaping (GrannyConfig) -> Void, onCancel: @escaping () -> Void) {
+    init(
+        config: GrannyConfig,
+        onCalendarAccessChanged: @escaping () -> Void = {},
+        onSave: @escaping (GrannyConfig) -> Void,
+        onCancel: @escaping () -> Void
+    ) {
         self.config = config
+        self.onCalendarAccessChanged = onCalendarAccessChanged
         self.onSave = onSave
         self.onCancel = onCancel
         _openRouterKey = State(initialValue: config.openRouterKey ?? "")
@@ -63,6 +75,7 @@ struct SettingsView: View {
         _entertainmentApps = State(initialValue: config.entertainmentApps)
         _blockedDomains = State(initialValue: config.blockedDomains)
         _allowedSites = State(initialValue: config.alwaysAllowedURLPrefixes)
+        _ignoredCalendars = State(initialValue: config.ignoredCalendars)
     }
 
     var body: some View {
@@ -145,6 +158,59 @@ struct SettingsView: View {
                             .pointingHandOnHover()
                         Toggle(GrannyLines.settingsSpeechToggle, isOn: $speechEnabled)
                             .pointingHandOnHover()
+                    }
+
+                    card(GrannyLines.settingsCalendarGroup, caption: GrannyLines.settingsCalendarCaption) {
+                        if calendarStatus == .fullAccess {
+                            HStack(spacing: 6) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(GrannyTheme.gold)
+                                Text(GrannyLines.settingsCalendarConnected)
+                                    .font(.system(size: 12, design: .serif))
+                                    .foregroundStyle(GrannyTheme.text)
+                            }
+                            ForEach(availableCalendars) { cal in
+                                Toggle(cal.displayLabel, isOn: Binding(
+                                    get: {
+                                        !ignoredCalendars.contains(cal.id)
+                                            && !ignoredCalendars.contains(cal.title)
+                                    },
+                                    set: { included in
+                                        if included {
+                                            ignoredCalendars.removeAll { $0 == cal.id || $0 == cal.title }
+                                        } else if !ignoredCalendars.contains(cal.id) {
+                                            ignoredCalendars.append(cal.id)
+                                        }
+                                    }
+                                ))
+                                .pointingHandOnHover()
+                            }
+                        } else if calendarStatus == .notDetermined {
+                            Button(GrannyLines.settingsCalendarConnect) {
+                                Task {
+                                    _ = await DeviceContextCollector.requestCalendarAccess()
+                                    await MainActor.run {
+                                        reloadCalendarState()
+                                        onCalendarAccessChanged()
+                                    }
+                                }
+                            }
+                            .buttonStyle(GrannySecondaryButtonStyle())
+                            .pointingHandOnHover()
+                        } else {
+                            Text(GrannyLines.settingsCalendarDenied)
+                                .font(.caption2)
+                                .foregroundStyle(captionStyle)
+                            Button(GrannyLines.settingsCalendarOpenSystem) {
+                                DeviceContextCollector.openCalendarPrivacySettings()
+                            }
+                            .buttonStyle(GrannySecondaryButtonStyle())
+                            .pointingHandOnHover()
+                        }
+                    }
+                    .task { reloadCalendarState() }
+                    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                        reloadCalendarState()
                     }
 
                     card(
@@ -510,6 +576,20 @@ struct SettingsView: View {
         return GrannyConfig.defaultEntertainmentAppNames[bundleID] ?? bundleID
     }
 
+    private func reloadCalendarState() {
+        calendarReloadGen &+= 1
+        let gen = calendarReloadGen
+        DispatchQueue.global(qos: .userInitiated).async {
+            let status = DeviceContextCollector.calendarAccessStatus
+            let sources = DeviceContextCollector.availableCalendars()
+            DispatchQueue.main.async {
+                guard calendarReloadGen == gen else { return }
+                calendarStatus = status
+                availableCalendars = sources
+            }
+        }
+    }
+
     private func build() -> GrannyConfig {
         var updated = config
 
@@ -551,6 +631,7 @@ struct SettingsView: View {
         updated.pomodoro = pomodoro
         updated.language = language
         updated.appearance = appearance
+        updated.ignoredCalendars = ignoredCalendars
         updated.entertainmentApps = entertainmentApps
         updated.blockedDomains = blockedDomains
         updated.alwaysAllowedURLPrefixes = allowedSites

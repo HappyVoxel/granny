@@ -1,4 +1,5 @@
 import AppKit
+import EventKit
 import SwiftUI
 import GrannyCore
 
@@ -408,6 +409,8 @@ final class GrannyViewModel: ObservableObject {
     /// The timetable, for the hour chip on each task.
     @Published var slots: [ScheduleSlot] = []
     @Published var tags: [SlotTag] = []
+    @Published var calendarEvents: [EngineDeviceContext.CalendarEvent] = []
+    @Published var calendarStatus: EKAuthorizationStatus = .notDetermined
     @Published var chatTurns: [ChatTurn] = []
     @Published var activeChatRunID: String?
     @Published var chatReasoning = false

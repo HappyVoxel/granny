@@ -82,6 +82,9 @@ public struct GrannyConfig: Codable, Sendable {
     /// `bedtimeHour` -> `wakeHour`.
     public var quietStart: Int?
     public var quietEnd: Int?
+    /// macOS Calendar identifiers (or titles) excluded from today's meeting
+    /// snapshot. Empty means include every synced calendar.
+    public var ignoredCalendars: [String]
 
     public init(
         openRouterKey: String? = nil,
@@ -116,7 +119,8 @@ public struct GrannyConfig: Codable, Sendable {
         tags: [SlotTag] = SlotTag.defaults,
         nudgesPerDayMax: Int = 3,
         quietStart: Int? = nil,
-        quietEnd: Int? = nil
+        quietEnd: Int? = nil,
+        ignoredCalendars: [String] = []
     ) {
         self.openRouterKey = openRouterKey
         self.model = model
@@ -151,6 +155,7 @@ public struct GrannyConfig: Codable, Sendable {
         self.nudgesPerDayMax = max(0, nudgesPerDayMax)
         self.quietStart = quietStart
         self.quietEnd = quietEnd
+        self.ignoredCalendars = ignoredCalendars
     }
 
     public var effectiveQuietStart: Int { quietStart ?? bedtimeHour }
@@ -289,6 +294,7 @@ public struct GrannyConfig: Codable, Sendable {
         nudgesPerDayMax = max(0, value(.nudgesPerDayMax, d.nudgesPerDayMax))
         quietStart = optional(.quietStart)
         quietEnd = optional(.quietEnd)
+        ignoredCalendars = value(.ignoredCalendars, d.ignoredCalendars)
     }
 
     public static func load(from url: URL = GrannyPaths.configURL) -> GrannyConfig {

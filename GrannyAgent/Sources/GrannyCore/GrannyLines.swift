@@ -88,6 +88,9 @@ public enum GrannyLines {
     public static var scheduleEmpty: String { strings.scheduleEmpty }
     public static var scheduleToday: String { strings.scheduleToday }
     public static var scheduleTodayEmpty: String { strings.scheduleTodayEmpty }
+    public static var scheduleMeetingsTitle: String { strings.scheduleMeetingsTitle }
+    public static var scheduleMeetingsEmpty: String { strings.scheduleMeetingsEmpty }
+    public static var scheduleMeetingsAllDay: String { strings.scheduleMeetingsAllDay }
     public static var slotTimePlaceholder: String { strings.slotTimePlaceholder }
     public static var slotLabelPlaceholder: String { strings.slotLabelPlaceholder }
     public static var slotRemoveHelp: String { strings.slotRemoveHelp }
@@ -263,6 +266,12 @@ public enum GrannyLines {
     public static var settingsThemeDark: String { strings.settingsThemeDark }
     public static var settingsThemeLight: String { strings.settingsThemeLight }
     public static var settingsDayGroup: String { strings.settingsDayGroup }
+    public static var settingsCalendarGroup: String { strings.settingsCalendarGroup }
+    public static var settingsCalendarCaption: String { strings.settingsCalendarCaption }
+    public static var settingsCalendarConnect: String { strings.settingsCalendarConnect }
+    public static var settingsCalendarConnected: String { strings.settingsCalendarConnected }
+    public static var settingsCalendarDenied: String { strings.settingsCalendarDenied }
+    public static var settingsCalendarOpenSystem: String { strings.settingsCalendarOpenSystem }
     public static var settingsWakeHour: String { strings.settingsWakeHour }
     public static var settingsBedtime: String { strings.settingsBedtime }
     public static var settingsSpeechToggle: String { strings.settingsSpeechToggle }

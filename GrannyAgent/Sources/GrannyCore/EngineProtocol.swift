@@ -373,16 +373,73 @@ public struct EngineDeviceContext: Codable, Equatable, Sendable {
     }
 
     public struct CalendarEvent: Codable, Equatable, Sendable {
+        public var id: String?
         public var title: String
         public var startAt: String
         public var endAt: String
         public var allDay: Bool
+        public var calendar: String?
 
-        public init(title: String, startAt: String, endAt: String, allDay: Bool = false) {
+        public init(
+            id: String? = nil,
+            title: String,
+            startAt: String,
+            endAt: String,
+            allDay: Bool = false,
+            calendar: String? = nil
+        ) {
+            self.id = id
             self.title = title
             self.startAt = startAt
             self.endAt = endAt
             self.allDay = allDay
+            self.calendar = calendar
+        }
+
+        public var stableID: String {
+            if let id, !id.isEmpty { return "\(id)|\(startAt)|\(endAt)" }
+            return "\(startAt)|\(endAt)|\(title)|\(calendar ?? "")"
+        }
+
+        /// Pure filter predicate for EventKit rows: drops canceled events,
+        /// invites the user declined, and calendars excluded by id or title.
+        public static func shouldInclude(
+            canceled: Bool,
+            selfDeclined: Bool,
+            calendarID: String?,
+            calendarTitle: String?,
+            ignoredCalendars: Set<String>
+        ) -> Bool {
+            guard !canceled, !selfDeclined else { return false }
+            if let calendarID, ignoredCalendars.contains(calendarID) { return false }
+            if let calendarTitle, ignoredCalendars.contains(calendarTitle) { return false }
+            return true
+        }
+
+        private static let isoFormatter: ISO8601DateFormatter = {
+            let f = ISO8601DateFormatter()
+            f.formatOptions = [.withInternetDateTime]
+            return f
+        }()
+
+        private static let isoFractionalFormatter: ISO8601DateFormatter = {
+            let f = ISO8601DateFormatter()
+            f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            return f
+        }()
+
+        private static func parseISO(_ raw: String) -> Date? {
+            isoFormatter.date(from: raw) ?? isoFractionalFormatter.date(from: raw)
+        }
+
+        /// Local clock span ("09:00–10:00") for display in the timetable, or
+        /// nil for all-day / unparseable ISO-8601 timestamps.
+        public func clockRange(in localCalendar: Calendar = .current) -> String? {
+            guard !allDay else { return nil }
+            guard let start = Self.parseISO(startAt),
+                  let end = Self.parseISO(endAt)
+            else { return nil }
+            return "\(clockString(start, calendar: localCalendar))–\(clockString(end, calendar: localCalendar))"
         }
     }
 

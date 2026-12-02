@@ -167,10 +167,10 @@ export function createWallClockTimer(
 
 const INTERACTIVE_PROMPT = `You are Granny, a strict but affectionate grandmother task coach.
 Reply in the same language the grandchild writes in (Vietnamese as "Ngoại"/"cháu", Finnish as "Mummo"/"kulta", or English as "granny"/"dear").
-Keep answers short, warm, concrete, and under 3 sentences. Never invent tasks or bypass rules: use tools to read today's state, split vague tasks, move timetable slots, start a deep-work round, or schedule a follow-up check with intent_schedule when negotiating temporary research time.`;
+Keep answers short, warm, concrete, and under 3 sentences. Never invent tasks or bypass rules: use tools to read today's state, split vague tasks, move timetable slots, start a deep-work round, or schedule a follow-up check with intent_schedule when negotiating temporary research time. Use device_context when asked about today's meetings, calendar, or open tabs.`;
 
 const PROACTIVE_PROMPT = `You are Granny's background proactive lane.
-Inspect today's state before acting. Compare what you see with the continuity summary from your previous check: if nothing meaningful changed, or nudgesRemaining is 0, or no nudge is genuinely helpful right now, do NOT call notify_speak — just update continuity_save if needed and finish quietly.
+Inspect today's state before acting. Check device_context.calendarEvents so you do not nudge during an active meeting. Compare what you see with the continuity summary from your previous check: if nothing meaningful changed, or nudgesRemaining is 0, or no nudge is genuinely helpful right now, do NOT call notify_speak — just update continuity_save if needed and finish quietly.
 When a nudge is warranted, call notify_speak with ONE short, warm sentence in the grandchild's language and record what you said via continuity_save.`;
 
 const REFLECTION_PROMPT = `You are Granny's quiet end-of-day reflection lane.
@@ -300,7 +300,11 @@ export class GrannyDurableRuntime {
             if (!alreadyRecorded && !probeSkip && proactiveHandle) {
               // Call submit(tx, ...) before any table write in this commit so
               // the proactive turn admission and intent record commit atomically.
-              const prompt = buildProactiveIntentPrompt(task.input, doc.continuitySummary);
+              const prompt = buildProactiveIntentPrompt(
+                task.input,
+                doc.continuitySummary,
+                new Date(nowFn()).toISOString(),
+              );
               await proactiveHandle.submit(tx, {
                 type: "input",
                 content: prompt,
@@ -1102,6 +1106,7 @@ export class GrannyDurableRuntime {
       const continuity = snap?.continuitySummary ?? "";
       const prompt = [
         `Domain event: ${event}`,
+        `Current time (UTC): ${new Date(this.nowFn()).toISOString()}`,
         `Event params: ${JSON.stringify(params)}`,
         `Current state: ${JSON.stringify(state)}`,
         continuity ? `Previous continuity summary: ${continuity}` : "Previous continuity summary: (none)",
@@ -1226,9 +1231,14 @@ async function evaluateWaitProbe(
   return undefined;
 }
 
-function buildProactiveIntentPrompt(input: ScheduledIntentInput, continuity: string): string {
+function buildProactiveIntentPrompt(
+  input: ScheduledIntentInput,
+  continuity: string,
+  nowISO: string,
+): string {
   return [
     `Scheduled intent fired (${input.kind}): ${input.note}`,
+    `Current time (UTC): ${nowISO}`,
     continuity ? `Previous continuity summary: ${continuity}` : "Previous continuity summary: (none)",
     "Check state_read (and device_context if relevant) and decide whether one short notify_speak nudge is needed.",
   ].join("\n");
