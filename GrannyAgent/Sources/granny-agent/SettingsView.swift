@@ -38,6 +38,7 @@ struct SettingsView: View {
     @State private var ignoredCalendars: [String]
     @State private var calendarStatus: EKAuthorizationStatus = .notDetermined
     @State private var availableCalendars: [DeviceContextCollector.CalendarSource] = []
+    @State private var calendarReloadGen = 0
     @State private var newBlockedSite = ""
     @State private var newAllowedSite = ""
     @State private var appsExpanded = false
@@ -576,10 +577,13 @@ struct SettingsView: View {
     }
 
     private func reloadCalendarState() {
+        calendarReloadGen &+= 1
+        let gen = calendarReloadGen
         DispatchQueue.global(qos: .userInitiated).async {
             let status = DeviceContextCollector.calendarAccessStatus
             let sources = DeviceContextCollector.availableCalendars()
             DispatchQueue.main.async {
+                guard calendarReloadGen == gen else { return }
                 calendarStatus = status
                 availableCalendars = sources
             }

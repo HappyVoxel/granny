@@ -993,8 +993,12 @@ final class GrannyContext {
         }
     }
 
+    private var calendarRefreshGen = 0
+
     func refreshCalendar(force: Bool = false) {
         if force { DeviceContextCollector.invalidateEventsCache() }
+        calendarRefreshGen &+= 1
+        let gen = calendarRefreshGen
         let calendar = store.calendar
         let ignored = config.ignoredCalendars
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -1003,7 +1007,7 @@ final class GrannyContext {
                 calendar: calendar,
                 ignoredCalendars: ignored)
             DispatchQueue.main.async {
-                guard let self else { return }
+                guard let self, self.calendarRefreshGen == gen else { return }
                 self.viewModel.calendarAuthorized = authorized
                 self.viewModel.calendarEvents = events
             }

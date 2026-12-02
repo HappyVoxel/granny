@@ -397,7 +397,7 @@ public struct EngineDeviceContext: Codable, Equatable, Sendable {
         }
 
         public var stableID: String {
-            if let id, !id.isEmpty { return id }
+            if let id, !id.isEmpty { return "\(id)|\(startAt)|\(endAt)" }
             return "\(startAt)|\(endAt)|\(title)|\(calendar ?? "")"
         }
 
@@ -416,14 +416,28 @@ public struct EngineDeviceContext: Codable, Equatable, Sendable {
             return true
         }
 
+        private static let isoFormatter: ISO8601DateFormatter = {
+            let f = ISO8601DateFormatter()
+            f.formatOptions = [.withInternetDateTime]
+            return f
+        }()
+
+        private static let isoFractionalFormatter: ISO8601DateFormatter = {
+            let f = ISO8601DateFormatter()
+            f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            return f
+        }()
+
+        private static func parseISO(_ raw: String) -> Date? {
+            isoFormatter.date(from: raw) ?? isoFractionalFormatter.date(from: raw)
+        }
+
         /// Local clock span ("09:00–10:00") for display in the timetable, or
         /// nil for all-day / unparseable ISO-8601 timestamps.
         public func clockRange(in localCalendar: Calendar = .current) -> String? {
             guard !allDay else { return nil }
-            let iso = ISO8601DateFormatter()
-            iso.formatOptions = [.withInternetDateTime]
-            guard let start = iso.date(from: startAt),
-                  let end = iso.date(from: endAt)
+            guard let start = Self.parseISO(startAt),
+                  let end = Self.parseISO(endAt)
             else { return nil }
             return "\(clockString(start, calendar: localCalendar))–\(clockString(end, calendar: localCalendar))"
         }

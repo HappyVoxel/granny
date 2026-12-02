@@ -56,10 +56,12 @@ enum DeviceContextCollector {
     }
 
     static func openCalendarPrivacySettings() {
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") else {
-            return
-        }
-        NSWorkspace.shared.open(url)
+        let target = "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars"
+        let openTool = ProcessInfo.processInfo.environment[GrannyEnv.openTool] ?? "/usr/bin/open"
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: openTool)
+        process.arguments = [target]
+        try? process.run()
     }
 
     static func availableCalendars() -> [CalendarSource] {
