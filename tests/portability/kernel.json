@@ -28,6 +28,9 @@
                 "slotID" : "morning",
                 "title" : "Apply job"
               }
+            ],
+            "tomorrow" : [
+
             ]
           },
           "v" : 1
@@ -64,6 +67,9 @@
               "slotID" : "morning",
               "title" : "Apply job"
             }
+          ],
+          "tomorrow" : [
+
           ]
         }
       },
@@ -125,6 +131,9 @@
               "slotID" : "morning",
               "title" : "Apply job"
             }
+          ],
+          "tomorrow" : [
+
           ]
         }
       }
@@ -188,6 +197,9 @@
               "slotID" : "morning",
               "title" : "Read paper"
             }
+          ],
+          "tomorrow" : [
+
           ]
         }
       },
@@ -251,6 +263,9 @@
               "slotID" : "morning",
               "title" : "Apply job"
             }
+          ],
+          "tomorrow" : [
+
           ]
         }
       }
@@ -310,6 +325,9 @@
               "id" : "generated-1",
               "title" : "One more email"
             }
+          ],
+          "tomorrow" : [
+
           ]
         }
       },
@@ -371,6 +389,9 @@
               "id" : "t-1",
               "title" : "Write CV"
             }
+          ],
+          "tomorrow" : [
+
           ]
         }
       }
@@ -409,6 +430,9 @@
           },
           "streak" : 0,
           "tasks" : [
+
+          ],
+          "tomorrow" : [
 
           ]
         }
@@ -463,6 +487,9 @@
           "streak" : 0,
           "tasks" : [
 
+          ],
+          "tomorrow" : [
+
           ]
         }
       }
@@ -511,6 +538,9 @@
               "slotID" : "morning",
               "title" : "Apply job"
             }
+          ],
+          "tomorrow" : [
+
           ]
         }
       },
@@ -574,6 +604,9 @@
               "slotID" : "morning",
               "title" : "Apply job"
             }
+          ],
+          "tomorrow" : [
+
           ]
         }
       }
@@ -625,6 +658,9 @@
               "slotID" : "morning",
               "title" : "Apply job"
             }
+          ],
+          "tomorrow" : [
+
           ]
         }
       },
@@ -688,6 +724,9 @@
               "slotID" : "morning",
               "title" : "Apply job"
             }
+          ],
+          "tomorrow" : [
+
           ]
         }
       }
@@ -736,6 +775,9 @@
               "slotID" : "morning",
               "title" : "Apply job"
             }
+          ],
+          "tomorrow" : [
+
           ]
         }
       },
@@ -799,6 +841,9 @@
               "slotID" : "morning",
               "title" : "Apply job"
             }
+          ],
+          "tomorrow" : [
+
           ]
         }
       }
@@ -852,6 +897,9 @@
               "slotID" : "morning",
               "title" : "Apply job"
             }
+          ],
+          "tomorrow" : [
+
           ]
         }
       },
@@ -914,6 +962,9 @@
               "slotID" : "morning",
               "title" : "Apply job"
             }
+          ],
+          "tomorrow" : [
+
           ]
         }
       }
@@ -962,6 +1013,9 @@
               "slotID" : "morning",
               "title" : "Apply job"
             }
+          ],
+          "tomorrow" : [
+
           ]
         }
       },
@@ -1025,6 +1079,9 @@
               "slotID" : "morning",
               "title" : "Apply job"
             }
+          ],
+          "tomorrow" : [
+
           ]
         }
       }
@@ -1073,6 +1130,9 @@
               "slotID" : "morning",
               "title" : "Apply job"
             }
+          ],
+          "tomorrow" : [
+
           ]
         }
       },
@@ -1136,6 +1196,9 @@
               "slotID" : "morning",
               "title" : "Apply job"
             }
+          ],
+          "tomorrow" : [
+
           ]
         }
       }
@@ -1187,6 +1250,9 @@
               "slotID" : "morning",
               "title" : "Apply job"
             }
+          ],
+          "tomorrow" : [
+
           ]
         }
       },
@@ -1250,6 +1316,9 @@
               "slotID" : "morning",
               "title" : "Apply job"
             }
+          ],
+          "tomorrow" : [
+
           ]
         }
       }
@@ -1306,6 +1375,9 @@
               "slotID" : "morning",
               "title" : "Apply job"
             }
+          ],
+          "tomorrow" : [
+
           ]
         }
       },
@@ -1373,6 +1445,123 @@
               "slotID" : "morning",
               "title" : "Apply job"
             }
+          ],
+          "tomorrow" : [
+
+          ]
+        }
+      }
+    },
+    {
+      "expected" : {
+        "mutated" : true,
+        "reply" : {
+          "id" : "k-13",
+          "result" : {
+            "target" : "tomorrow",
+            "taskID" : "generated-1"
+          },
+          "v" : 1
+        },
+        "spoken" : false,
+        "startedRound" : false,
+        "state" : {
+          "appliedKeys" : [
+            {
+              "key" : "add-tmr-off",
+              "result" : {
+                "target" : "tomorrow",
+                "taskID" : "generated-1"
+              }
+            }
+          ],
+          "carried" : [
+
+          ],
+          "date" : "2026-11-10",
+          "dayOff" : true,
+          "greeted" : false,
+          "nudgedOffSlot" : [
+
+          ],
+          "nudgesSent" : 0,
+          "pomodoro" : {
+            "finished" : 0,
+            "stage" : "deepWork"
+          },
+          "streak" : 0,
+          "tasks" : [
+
+          ],
+          "tomorrow" : [
+            {
+              "allowedSurfaces" : [
+
+              ],
+              "carriedOver" : false,
+              "done" : false,
+              "id" : "generated-1",
+              "slotID" : "morning",
+              "title" : "Draft spec"
+            }
+          ]
+        }
+      },
+      "id" : "task-add-tomorrow-allowed-on-day-off",
+      "input" : {
+        "blocksEnforced" : false,
+        "config" : {
+          "bedtimeHour" : 23,
+          "nudgesPerDayMax" : 2,
+          "quietEnd" : 7,
+          "quietStart" : 22,
+          "slots" : [
+            {
+              "id" : "morning",
+              "label" : "Deep work",
+              "tag" : "deepWork",
+              "time" : "09:00"
+            }
+          ],
+          "wakeHour" : 7
+        },
+        "now" : "2026-11-10T21:00:00Z",
+        "pomodoroRunning" : false,
+        "request" : {
+          "id" : "k-13",
+          "key" : "add-tmr-off",
+          "method" : "state.task.add",
+          "params" : {
+            "slotID" : "morning",
+            "target" : "tomorrow",
+            "title" : "Draft spec"
+          },
+          "v" : 1
+        },
+        "state" : {
+          "appliedKeys" : [
+
+          ],
+          "carried" : [
+
+          ],
+          "date" : "2026-11-10",
+          "dayOff" : true,
+          "greeted" : false,
+          "nudgedOffSlot" : [
+
+          ],
+          "nudgesSent" : 0,
+          "pomodoro" : {
+            "finished" : 0,
+            "stage" : "deepWork"
+          },
+          "streak" : 0,
+          "tasks" : [
+
+          ],
+          "tomorrow" : [
+
           ]
         }
       }

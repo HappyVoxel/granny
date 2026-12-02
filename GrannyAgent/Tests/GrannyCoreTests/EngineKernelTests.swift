@@ -667,4 +667,68 @@ final class EngineKernelTests: XCTestCase {
                 "rounds": .number(3),
             ]))
     }
+
+    func testTaskAddForTomorrowWorksOnDayOffAndAppearsInStateRead() {
+        let config = GrannyConfig(wakeHour: 7, bedtimeHour: 23)
+        var state = DayState(
+            date: "2026-11-10",
+            dayOff: true,
+            carried: [TaskItem(title: "old frog", carriedOver: true)])
+
+        let add = EngineEnvelope.request(
+            id: "e-tmr-1",
+            method: EngineCapability.stateTaskAdd.rawValue,
+            params: .object([
+                "title": .string("Write design doc"),
+                "detail": .string("cover rollover"),
+                "target": .string("tomorrow"),
+            ]),
+            key: "k-tmr-1")
+        let addOutcome = EngineKernel.handle(
+            add, config: config, state: &state, blocksEnforced: false,
+            now: date(hour: 21), calendar: calendar)
+        XCTAssertTrue(addOutcome.mutated)
+        XCTAssertNil(addOutcome.reply.error)
+        XCTAssertTrue(state.dayOff, "planning tomorrow must not cancel today's day off")
+        XCTAssertEqual(state.tasks.count, 0)
+        XCTAssertEqual(state.carried.count, 1)
+        XCTAssertEqual(state.tomorrow.map(\.title), ["Write design doc"])
+        XCTAssertEqual(state.tomorrow.first?.detail, "cover rollover")
+
+        let read = EngineEnvelope.request(
+            id: "e-tmr-2",
+            method: EngineCapability.stateRead.rawValue,
+            params: .object([:]))
+        let readOutcome = EngineKernel.handle(
+            read, config: config, state: &state, blocksEnforced: false,
+            now: date(hour: 21), calendar: calendar)
+        if case .object(let res) = readOutcome.reply.result,
+           case .array(let tomorrow) = res["tomorrow"]
+        {
+            XCTAssertEqual(tomorrow.count, 1)
+        } else {
+            XCTFail("expected tomorrow array in state.read")
+        }
+
+        let badTargetOnDayOff = EngineEnvelope.request(
+            id: "e-tmr-3",
+            method: EngineCapability.stateTaskAdd.rawValue,
+            params: .object(["title": .string("Oops"), "target": .string("Tomorrow")]))
+        let badDayOffOutcome = EngineKernel.handle(
+            badTargetOnDayOff, config: config, state: &state, blocksEnforced: false,
+            now: date(hour: 21), calendar: calendar)
+        XCTAssertEqual(
+            badDayOffOutcome.reply.error?.code, .invalid,
+            "invalid target must report .invalid even on a day off")
+
+        let badTarget = EngineEnvelope.request(
+            id: "e-tmr-4",
+            method: EngineCapability.stateTaskAdd.rawValue,
+            params: .object(["title": .string("Oops"), "target": .string("next-week")]))
+        state.dayOff = false
+        let badOutcome = EngineKernel.handle(
+            badTarget, config: config, state: &state, blocksEnforced: false,
+            now: date(hour: 21), calendar: calendar)
+        XCTAssertEqual(badOutcome.reply.error?.code, .invalid)
+    }
 }

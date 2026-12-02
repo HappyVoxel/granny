@@ -78,6 +78,9 @@ public struct DayState: Codable, Sendable {
     public var tasks: [TaskItem]
     public var pomodoro: PomodoroRun
     public var carried: [TaskItem]
+    /// Tasks planned ahead for the next day. Never count toward today's
+    /// completion, streak, or blocks; promoted into `tasks` on rollover.
+    public var tomorrow: [TaskItem]
     public var streak: Int
     public var streakDay: String?
     public var firstRoundAt: String?
@@ -95,6 +98,7 @@ public struct DayState: Codable, Sendable {
         greeted: Bool = false,
         tasks: [TaskItem] = [],
         carried: [TaskItem] = [],
+        tomorrow: [TaskItem] = [],
         pomodoro: PomodoroRun = .fresh,
         streak: Int = 0,
         streakDay: String? = nil,
@@ -109,6 +113,7 @@ public struct DayState: Codable, Sendable {
         self.tasks = tasks
         self.pomodoro = pomodoro
         self.carried = carried
+        self.tomorrow = tomorrow
         self.streak = streak
         self.streakDay = streakDay
         self.firstRoundAt = firstRoundAt
@@ -156,6 +161,18 @@ public struct DayState: Codable, Sendable {
         return true
     }
 
+    /// Commits a morning intake list while preserving any tasks promoted from
+    /// yesterday's `tomorrow` plan alongside carried frogs. Returns true when
+    /// the submission cancelled a day off.
+    @discardableResult
+    public mutating func submitIntake(_ naive: [TaskItem]) -> Bool {
+        let resumed = cancelDayOff()
+        tasks = carried + tasks + naive
+        carried = []
+        greeted = true
+        return resumed
+    }
+
     /// "The list is done" with no round behind it is a claim granny refuses -
     /// and she does not keep a tick she refuses to count. Returns true when it
     /// fired, so the caller says why the boxes came back off.
@@ -200,6 +217,7 @@ public struct DayState: Codable, Sendable {
         greeted = try c.decodeIfPresent(Bool.self, forKey: .greeted) ?? false
         tasks = try c.decodeIfPresent([TaskItem].self, forKey: .tasks) ?? []
         carried = try c.decodeIfPresent([TaskItem].self, forKey: .carried) ?? []
+        tomorrow = try c.decodeIfPresent([TaskItem].self, forKey: .tomorrow) ?? []
         pomodoro = try c.decodeIfPresent(PomodoroRun.self, forKey: .pomodoro) ?? .fresh
         streak = try c.decodeIfPresent(Int.self, forKey: .streak) ?? 0
         streakDay = try c.decodeIfPresent(String.self, forKey: .streakDay)
@@ -286,6 +304,15 @@ public final class StateStore {
             var carried = task
             carried.carriedOver = true
             return carried
+        }
+        state.tasks = old.tomorrow.map { task in
+            var planned = task
+            planned.done = false
+            planned.carriedOver = false
+            return planned
+        }
+        if !state.tasks.isEmpty, state.carried.isEmpty {
+            state.greeted = true
         }
 
         var event: StreakEvent?

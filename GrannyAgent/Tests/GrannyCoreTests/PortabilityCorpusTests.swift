@@ -206,6 +206,7 @@ final class PortabilityCorpusTests: XCTestCase {
 
         var state = input.state
         let priorTaskIDs = Set(state.tasks.map(\.id))
+        let priorTomorrowIDs = Set(state.tomorrow.map(\.id))
         let outcome = EngineKernel.handle(
             input.request,
             config: config,
@@ -218,11 +219,7 @@ final class PortabilityCorpusTests: XCTestCase {
         // Normalize newly generated random task UUIDs so fixtures stay reproducible across runs.
         var normalizedReply = outcome.reply
         var newTaskIndex = 0
-        for idx in state.tasks.indices where !priorTaskIDs.contains(state.tasks[idx].id) {
-            newTaskIndex += 1
-            let generatedID = state.tasks[idx].id
-            let placeholder = "generated-\(newTaskIndex)"
-            state.tasks[idx].id = placeholder
+        func replaceGeneratedID(_ generatedID: String, with placeholder: String) {
             if case .object(var fields) = normalizedReply.result,
                case .string(let returnedID) = fields["taskID"],
                returnedID == generatedID
@@ -239,6 +236,20 @@ final class PortabilityCorpusTests: XCTestCase {
                     state.appliedKeys[kIdx].result = .object(fields)
                 }
             }
+        }
+        for idx in state.tasks.indices where !priorTaskIDs.contains(state.tasks[idx].id) {
+            newTaskIndex += 1
+            let generatedID = state.tasks[idx].id
+            let placeholder = "generated-\(newTaskIndex)"
+            state.tasks[idx].id = placeholder
+            replaceGeneratedID(generatedID, with: placeholder)
+        }
+        for idx in state.tomorrow.indices where !priorTomorrowIDs.contains(state.tomorrow[idx].id) {
+            newTaskIndex += 1
+            let generatedID = state.tomorrow[idx].id
+            let placeholder = "generated-\(newTaskIndex)"
+            state.tomorrow[idx].id = placeholder
+            replaceGeneratedID(generatedID, with: placeholder)
         }
 
         return KernelCase.Expected(
@@ -411,6 +422,14 @@ final class PortabilityCorpusTests: XCTestCase {
                 request: .request(id: "k-12", method: "state.task.add", params: .object([
                     "title": .string("Apply job"),
                 ]), key: "k-dup"))),
+            ("task-add-tomorrow-allowed-on-day-off", .init(
+                now: "2026-11-10T21:00:00Z", config: baseConfig, state: dayOffState,
+                blocksEnforced: false, pomodoroRunning: false,
+                request: .request(id: "k-13", method: "state.task.add", params: .object([
+                    "title": .string("Draft spec"),
+                    "slotID": .string("morning"),
+                    "target": .string("tomorrow"),
+                ]), key: "add-tmr-off"))),
         ]
         try writeCorpus(
             "kernel.json",

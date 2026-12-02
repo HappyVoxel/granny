@@ -162,6 +162,11 @@ public protocol GrannyStrings: Sendable {
     var addTaskConfirm: String { get }
     var cancelButton: String { get }
     var taskAdded: String { get }
+    var todaySegment: String { get }
+    var tomorrowSegment: String { get }
+    var tomorrowEmpty: String { get }
+    var tomorrowTaskAdded: String { get }
+    var tomorrowHint: String { get }
     /// Yesterday's unfinished work.
     func carryOver(tasks: [String]) -> String
     var carriedBadge: String { get }
@@ -485,6 +490,11 @@ public struct EnglishStrings: GrannyStrings {
     public var addTaskConfirm: String { "Add" }
     public var cancelButton: String { "Cancel" }
     public var taskAdded: String { "Granny added it, dear." }
+    public var todaySegment: String { "Today" }
+    public var tomorrowSegment: String { "Tomorrow" }
+    public var tomorrowEmpty: String { "Nothing planned for tomorrow yet." }
+    public var tomorrowTaskAdded: String { "Noted for tomorrow, dear." }
+    public var tomorrowHint: String { "Moves into today's list at midnight." }
     public func carryOver(tasks: [String]) -> String {
         let list = tasks.joined(separator: "; ")
         if tasks.count == 1 {
@@ -840,6 +850,11 @@ public struct VietnameseStrings: GrannyStrings {
     public var addTaskConfirm: String { "Thêm" }
     public var cancelButton: String { "Huỷ" }
     public var taskAdded: String { "Ngoại ghi thêm rồi nhé." }
+    public var todaySegment: String { "Hôm nay" }
+    public var tomorrowSegment: String { "Ngày mai" }
+    public var tomorrowEmpty: String { "Chưa có việc nào cho ngày mai." }
+    public var tomorrowTaskAdded: String { "Ngoại ghi cho ngày mai rồi nhé." }
+    public var tomorrowHint: String { "Tự chuyển vào sổ hôm nay khi sang ngày mới." }
     public func carryOver(tasks: [String]) -> String {
         let list = tasks.joined(separator: "; ")
         if tasks.count == 1 {
@@ -1194,6 +1209,11 @@ public struct FinnishStrings: GrannyStrings {
     public var addTaskConfirm: String { "Lisää" }
     public var cancelButton: String { "Peruuta" }
     public var taskAdded: String { "Mummo lisäsi sen, kulta." }
+    public var todaySegment: String { "Tänään" }
+    public var tomorrowSegment: String { "Huomenna" }
+    public var tomorrowEmpty: String { "Huomiselle ei ole vielä suunnitelmaa." }
+    public var tomorrowTaskAdded: String { "Merkitty huomiselle, kulta." }
+    public var tomorrowHint: String { "Siirtyy päivän listalle keskiyöllä." }
     public func carryOver(tasks: [String]) -> String {
         let list = tasks.joined(separator: "; ")
         if tasks.count == 1 {
