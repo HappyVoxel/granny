@@ -63,6 +63,18 @@ public final class UpdateInstaller {
     rm -rf "$work"
     """
 
+    /// Waits for the exiting process to release `engine.sock` and the decision
+    /// port before reopening the bundle, avoiding `open -n` startup races.
+    static let relaunchScript = """
+    pid="$1"
+    open_cmd="$2"
+    dst="$3"
+    while kill -0 "$pid" 2>/dev/null; do
+      sleep 0.1
+    done
+    exec "$open_cmd" --env GRANNY_SHOW_WINDOW=1 "$dst"
+    """
+
     private let session: URLSession
     private let runner: CommandRunning
     private let fileManager: FileManager
@@ -71,6 +83,7 @@ public final class UpdateInstaller {
     private let appDirectory: URL
     private let ditto: String
     private let shell: String
+    private let openTool: String
     private let brewOverride: String?
 
     public init(
@@ -82,6 +95,7 @@ public final class UpdateInstaller {
         appDirectory: URL = URL(fileURLWithPath: "/Applications"),
         ditto: String? = nil,
         shell: String? = nil,
+        openTool: String? = nil,
         brew: String? = nil
     ) {
         let environment = ProcessInfo.processInfo.environment
@@ -93,7 +107,29 @@ public final class UpdateInstaller {
         self.appDirectory = appDirectory
         self.ditto = ditto ?? environment["GRANNY_DITTO"] ?? "/usr/bin/ditto"
         self.shell = shell ?? environment["GRANNY_SWAP_SHELL"] ?? "/bin/sh"
+        self.openTool = openTool ?? environment[GrannyEnv.openTool] ?? "/usr/bin/open"
         self.brewOverride = brew ?? environment["GRANNY_BREW"]
+    }
+
+    /// Queues a detached helper that waits for `pid` to exit before reopening
+    /// `currentBundle`, so the new instance never races the old one for
+    /// `127.0.0.1:47899` or `engine.sock`.
+    public func relaunch(
+        currentBundle: URL,
+        pid: Int32 = ProcessInfo.processInfo.processIdentifier
+    ) throws {
+        guard currentBundle.pathExtension == "app" else { return }
+        try runner.launch(
+            shell,
+            arguments: [
+                "-c",
+                Self.relaunchScript,
+                "granny-relaunch",
+                String(pid),
+                openTool,
+                currentBundle.path,
+            ],
+            environment: nil)
     }
 
     /// Completion always lands on the main queue.

@@ -214,4 +214,67 @@ final class UpdateInstallerTests: XCTestCase {
         let leftovers = try fileManager.contentsOfDirectory(atPath: work.path)
         XCTAssertTrue(leftovers.isEmpty, "failed update left \(leftovers) behind")
     }
+
+    // MARK: - Relaunch
+
+    func testRelaunchQueuesDetachedShellWaitingForPIDBeforeOpen() throws {
+        let app = try makeBundle(at: root.appendingPathComponent("dev"))
+        let runner = FakeRunner()
+        let installer = UpdateInstaller(
+            runner: runner,
+            shell: "/bin/sh",
+            openTool: "/custom/open")
+
+        try installer.relaunch(currentBundle: app, pid: 4242)
+        XCTAssertEqual(runner.launches.count, 1)
+        let launch = runner.launches[0]
+        XCTAssertEqual(launch.executable, "/bin/sh")
+        XCTAssertEqual(
+            launch.arguments,
+            ["-c", UpdateInstaller.relaunchScript, "granny-relaunch", "4242", "/custom/open", app.path])
+    }
+
+    func testRelaunchIgnoresNonAppBundle() throws {
+        let binary = root.appendingPathComponent("granny-agent")
+        let runner = FakeRunner()
+        let installer = UpdateInstaller(runner: runner)
+
+        try installer.relaunch(currentBundle: binary, pid: 4242)
+        XCTAssertTrue(runner.launches.isEmpty)
+    }
+
+    func testRelaunchScriptWaitsForProcessExitBeforeOpening() throws {
+        let app = try makeBundle(at: root.appendingPathComponent("dev"))
+        let logFile = root.appendingPathComponent("open.log")
+        let fakeOpen = root.appendingPathComponent("fake-open.sh")
+        try """
+        #!/bin/sh
+        echo "$@" > "\(logFile.path)"
+        """.write(to: fakeOpen, atomically: true, encoding: .utf8)
+        try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fakeOpen.path)
+
+        let sleeper = Process()
+        sleeper.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        sleeper.arguments = ["0.3"]
+        try sleeper.run()
+
+        let installer = UpdateInstaller(
+            runner: ProcessRunner(),
+            shell: "/bin/sh",
+            openTool: fakeOpen.path)
+        try installer.relaunch(currentBundle: app, pid: sleeper.processIdentifier)
+
+        XCTAssertFalse(
+            fileManager.fileExists(atPath: logFile.path),
+            "relaunch helper must wait while target PID is still alive")
+        sleeper.waitUntilExit()
+
+        let deadline = Date().addingTimeInterval(3)
+        while !fileManager.fileExists(atPath: logFile.path), Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        let logged = try String(contentsOf: logFile, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        XCTAssertEqual(logged, "--env GRANNY_SHOW_WINDOW=1 \(app.path)")
+    }
 }

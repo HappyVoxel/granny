@@ -221,6 +221,27 @@ final class EngineServer: @unchecked Sendable {
         }
     }
 
+    static func isSocketLive(at socketURL: URL) -> Bool {
+        let path = socketURL.path
+        var existing = stat()
+        guard Darwin.lstat(path, &existing) == 0,
+              (existing.st_mode & S_IFMT) == S_IFSOCK
+        else { return false }
+        var addr = sockaddr_un()
+        addr.sun_family = sa_family_t(AF_UNIX)
+        let utf8 = Array(path.utf8CString)
+        let maxLen = MemoryLayout.size(ofValue: addr.sun_path)
+        guard utf8.count <= maxLen else { return false }
+        withUnsafeMutablePointer(to: &addr.sun_path) { ptr in
+            ptr.withMemoryRebound(to: CChar.self, capacity: maxLen) { dst in
+                for (index, byte) in utf8.enumerated() {
+                    dst[index] = byte
+                }
+            }
+        }
+        return isSocketLive(addr: &addr)
+    }
+
     private static func isSocketLive(addr: inout sockaddr_un) -> Bool {
         let probe = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
         guard probe >= 0 else { return false }
