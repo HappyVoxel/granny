@@ -179,6 +179,7 @@ if arguments.contains("--serve") {
         let intSource = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
         for source in [termSource, intSource] {
             source.setEventHandler {
+                server.stop()
                 engineServer.stop()
                 exit(0)
             }

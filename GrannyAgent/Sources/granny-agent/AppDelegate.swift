@@ -9,6 +9,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var window: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Guard against duplicate GUI launches (e.g. macOS LoginWindow session
+        // restore launching granny.app alongside the RunAtLoad LaunchAgent):
+        // if another instance already owns engine.sock, hand focus to it and
+        // exit instead of staying alive with a dead DecisionServer.
+        if let peer = livePeerApplication() {
+            if ProcessInfo.processInfo.environment[GrannyEnv.showWindow] == "1" {
+                peer.activate()
+            }
+            exit(0)
+        }
         // Regular (not accessory): granny keeps a Dock icon, so hiding a
         // window never leaves her unreachable - click the icon to get the
         // greeting / task list back.
@@ -54,6 +64,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         context.stop()
+    }
+
+    func application(_ app: NSApplication, shouldSaveApplicationState coder: NSCoder) -> Bool {
+        false
+    }
+
+    func application(_ app: NSApplication, shouldRestoreApplicationState coder: NSCoder) -> Bool {
+        false
+    }
+
+    private func livePeerApplication() -> NSRunningApplication? {
+        guard let bundleID = Bundle.main.bundleIdentifier,
+              EngineServer.isSocketLive(at: GrannyPaths.engineSocketURL)
+        else { return nil }
+        let myPID = ProcessInfo.processInfo.processIdentifier
+        return NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+            .first { $0.processIdentifier != myPID && !$0.isTerminated }
     }
 
     /// The streak notification: granny's own line from the model tier when
@@ -476,13 +503,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func relaunch() {
-        let bundleURL = Bundle.main.bundleURL
-        if bundleURL.pathExtension == "app" {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-            process.arguments = ["-n", "--env", "GRANNY_SHOW_WINDOW=1", bundleURL.path]
-            try? process.run()
-        }
+        try? updater.relaunch(currentBundle: Bundle.main.bundleURL)
         NSApp.terminate(nil)
     }
 
@@ -713,6 +734,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // with .fullScreenAuxiliary.)
         newWindow.level = .normal
         newWindow.collectionBehavior = [.moveToActiveSpace, .canJoinAllApplications]
+        newWindow.isRestorable = false
         newWindow.isReleasedWhenClosed = false
         newWindow.makeKeyAndOrderFront(nil)
         newWindow.orderFrontRegardless()

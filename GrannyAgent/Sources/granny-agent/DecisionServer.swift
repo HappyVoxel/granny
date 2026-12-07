@@ -14,6 +14,8 @@ final class DecisionServer {
     /// before the connection is dropped.
     private static let maxRequestChunk = 65536
     private static let maxRequestBytes = 131072
+    private static let maxBindRetries = 10
+    private static let bindRetryDelay: TimeInterval = 0.3
     private let stateProvider: () -> (DayState, Phase)
     /// The enforcement truth: the phase minus a running pomodoro break. The
     /// server is the single decision source, so the lift is answered here -
@@ -21,7 +23,11 @@ final class DecisionServer {
     /// extension would be incoherent.
     private let enforcementProvider: () -> Bool
     private let onWarnContinued: ((String, String, [String]) -> Void)?
+    private let onError: (() -> Void)?
+    private let queue = DispatchQueue(label: "io.github.happyvoxel.granny.decision-server", qos: .userInitiated)
     private var listener: NWListener?
+    private var stopped = false
+    private var retryCount = 0
 
     init(
         engine: DecisionEngine,
@@ -29,7 +35,8 @@ final class DecisionServer {
         port: UInt16,
         stateProvider: @escaping () -> (DayState, Phase),
         enforcementProvider: @escaping () -> Bool,
-        onWarnContinued: ((String, String, [String]) -> Void)? = nil
+        onWarnContinued: ((String, String, [String]) -> Void)? = nil,
+        onError: (() -> Void)? = nil
     ) {
         self.engine = engine
         self.token = token
@@ -37,12 +44,33 @@ final class DecisionServer {
         self.stateProvider = stateProvider
         self.enforcementProvider = enforcementProvider
         self.onWarnContinued = onWarnContinued
+        self.onError = onError
     }
 
     func start() throws {
-        guard let nwPort = NWEndpoint.Port(rawValue: port) else {
+        guard NWEndpoint.Port(rawValue: port) != nil else {
             throw NSError(domain: "granny", code: 1, userInfo: [NSLocalizedDescriptionKey: "bad port"])
         }
+        try queue.sync {
+            stopped = false
+            retryCount = 0
+            try startListenerLocked()
+        }
+    }
+
+    func stop() {
+        queue.sync {
+            stopped = true
+            listener?.cancel()
+            listener = nil
+        }
+    }
+
+    /// Binds on `queue`. `NWListener` reports `EADDRINUSE` asynchronously via
+    /// `stateUpdateHandler`, so a handover while a previous granny is still
+    /// exiting retries briefly before surfacing `onError`.
+    private func startListenerLocked() throws {
+        guard let nwPort = NWEndpoint.Port(rawValue: port) else { return }
         let parameters = NWParameters.tcp
         parameters.allowLocalEndpointReuse = true
         parameters.requiredLocalEndpoint = NWEndpoint.hostPort(host: .ipv4(.loopback), port: nwPort)
@@ -50,8 +78,29 @@ final class DecisionServer {
         listener.newConnectionHandler = { [weak self] connection in
             self?.accept(connection)
         }
-        listener.start(queue: .global(qos: .userInitiated))
+        listener.stateUpdateHandler = { [weak self, weak listener] state in
+            guard let self, let listener, self.listener === listener, !self.stopped else { return }
+            switch state {
+            case .ready:
+                self.retryCount = 0
+            case .failed:
+                listener.cancel()
+                self.listener = nil
+                if self.retryCount < Self.maxBindRetries {
+                    self.retryCount += 1
+                    self.queue.asyncAfter(deadline: .now() + Self.bindRetryDelay) { [weak self] in
+                        guard let self, !self.stopped else { return }
+                        try? self.startListenerLocked()
+                    }
+                } else {
+                    self.onError?()
+                }
+            default:
+                break
+            }
+        }
         self.listener = listener
+        listener.start(queue: queue)
     }
 
     private func accept(_ connection: NWConnection) {

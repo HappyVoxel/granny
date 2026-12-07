@@ -142,6 +142,30 @@ contains "$body" '"action":"need-context"' "http placeholder title needs context
 body="$(curl -s -H "X-Granny-Token: $TOKEN" "http://127.0.0.1:$PORT/decide?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Dabc&title=Phim+hanh+dong&force=1")"
 contains "$body" '"action":"allow"' "http forced decide fails open"
 
+# Handover race: a second server starting while the previous one still holds
+# the decision port retries until the outgoing process exits and then serves.
+OLD_PID="$SERVER_PID"
+mkdir -p "$SANDBOX/state-handover"
+cp "$SANDBOX/state/state.json" "$SANDBOX/state-handover/state.json"
+GRANNY_CONFIG_FILE="$SANDBOX/config.json" GRANNY_STATE_DIR="$SANDBOX/state-handover" \
+  GRANNY_KILLALL="$SANDBOX/killall" \
+  "$AGENT" --serve >"$SANDBOX/serve-handover.log" 2>&1 &
+SERVER_PID=$!
+sleep 0.2
+kill "$OLD_PID" 2>/dev/null || true
+wait "$OLD_PID" 2>/dev/null || true
+
+handover_ok=0
+for _ in $(seq 1 20); do
+  if curl -s -H "X-Granny-Token: $TOKEN" "http://127.0.0.1:$PORT/health" 2>/dev/null | grep -q '"ok"'; then
+    handover_ok=1
+    break
+  fi
+  sleep 0.15
+done
+[ "$handover_ok" = "1" ] || { cat "$SANDBOX/serve-handover.log" >&2; fail "handover server did not recover decision port"; }
+CHECKS=$((CHECKS + 1))
+
 kill "$SERVER_PID" 2>/dev/null || true
 wait "$SERVER_PID" 2>/dev/null || true
 SERVER_PID=""

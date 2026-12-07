@@ -112,6 +112,7 @@ final class GrannyContext {
     }
 
     func stop() {
+        server?.stop()
         engineServer?.stop()
     }
 
@@ -986,6 +987,11 @@ final class GrannyContext {
                             "title": .string(title),
                             "taskIDs": .array(taskIDs.map(EngineJSON.string)),
                         ]))
+                },
+                onError: { [port = config.decidePort] in
+                    DispatchQueue.main.async {
+                        postNotification(body: GrannyLines.decisionServerFailed(port: port))
+                    }
                 })
             try server.start()
             self.server = server
