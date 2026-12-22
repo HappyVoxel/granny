@@ -198,4 +198,25 @@ final class PhaseTests: XCTestCase {
         XCTAssertFalse(state.rewarded)
     }
 
+    func testNeedsGreetingCoversPromotedTomorrowWithCarriedFrogs() {
+        let promotedWithFrog = DayState(
+            date: "2026-02-10",
+            greeted: false,
+            tasks: [TaskItem(title: "planned")],
+            carried: [TaskItem(title: "frog", carriedOver: true)])
+        XCTAssertTrue(needsGreeting(phase: .working, state: promotedWithFrog))
+        XCTAssertFalse(needsGreeting(phase: .night, state: promotedWithFrog))
+
+        var greetedWithFrog = promotedWithFrog
+        greetedWithFrog.greeted = true
+        XCTAssertFalse(needsGreeting(phase: .working, state: greetedWithFrog))
+
+        let promotedOnly = DayState(
+            date: "2026-02-10",
+            greeted: false,
+            tasks: [TaskItem(title: "planned")])
+        XCTAssertFalse(needsGreeting(phase: .working, state: promotedOnly))
+        XCTAssertTrue(needsGreeting(phase: .awaitingTasks, state: DayState(date: "2026-02-10")))
+    }
+
 }

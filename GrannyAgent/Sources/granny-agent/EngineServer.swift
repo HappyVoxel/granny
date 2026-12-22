@@ -293,7 +293,11 @@ final class EngineServer: @unchecked Sendable {
     func pushDayWokeIfNeeded() {
         let state = stateStore.state
         let config = configProvider()
-        guard computePhase(config: config, state: state, calendar: stateStore.calendar) == .awaitingTasks,
+        let phase = computePhase(config: config, state: state, calendar: stateStore.calendar)
+        // `lastDayWokeDate` gates this to once per day, so checking `!state.carried.isEmpty`
+        // without `!state.greeted` still wakes the engine if `hello` lands right after
+        // `presentGreeting()` already flipped `greeted`.
+        guard phase == .awaitingTasks || (phase == .working && !state.carried.isEmpty),
               lastDayWokeDate != state.date,
               case .ready = currentStatus
         else { return }

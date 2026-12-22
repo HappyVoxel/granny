@@ -35,6 +35,14 @@ public func computePhase(
     return awake ? .working : .night
 }
 
+/// Whether the day needs the morning greeting: either today has no tasks yet,
+/// or rollover promoted tomorrow's plan alongside yesterday's frogs that have
+/// not been surfaced yet.
+public func needsGreeting(phase: Phase, state: DayState) -> Bool {
+    phase == .awaitingTasks
+        || (phase == .working && !state.carried.isEmpty && !state.greeted)
+}
+
 /// Whether an open notebook counts as an answer to "what are today's tasks?".
 /// It does not: the list is empty, so the day is still unasked. A visible
 /// draft is the one exception - replacing the notebook would throw away a

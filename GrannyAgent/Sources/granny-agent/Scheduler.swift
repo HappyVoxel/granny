@@ -114,8 +114,7 @@ final class Scheduler {
         // retry throttle inside. The apply path re-applies when the hosts are
         // clear, which is how the block returns by itself at the break's end.
         applyBlocks(enforced)
-        if phase == .awaitingTasks
-            || (phase == .working && !store.state.carried.isEmpty && !store.state.greeted) {
+        if needsGreeting(phase: phase, state: store.state) {
             onGreetingNeeded?()
         }
         if phase == .night,

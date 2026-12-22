@@ -417,7 +417,7 @@ final class GrannyViewModel: ObservableObject {
     @Published var engineReady = false
 
     func refresh(from context: GrannyContext) {
-        tasks = context.store.state.tasks
+        tasks = context.store.state.carried + context.store.state.tasks
         tomorrow = context.store.state.tomorrow
         phase = context.phase()
         dayOff = context.store.state.dayOff
