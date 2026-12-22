@@ -601,6 +601,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if windowKind == .main, windowKind != .greeting,
            IntakePrompt.shouldAsk(
                tasksEmpty: context.store.state.tasks.isEmpty,
+               carriedEmpty: context.store.state.carried.isEmpty,
                greeted: context.store.state.greeted,
                hasDraft: context.hasDraft) {
             // The day rolled over under an open notebook: an empty list is not

@@ -178,6 +178,24 @@ final class PhaseTests: XCTestCase {
         // Already asked today, or the list is written: nothing to ask.
         XCTAssertFalse(IntakePrompt.shouldAsk(tasksEmpty: true, greeted: true, hasDraft: false))
         XCTAssertFalse(IntakePrompt.shouldAsk(tasksEmpty: false, greeted: false, hasDraft: false))
+        // Rollover promoted tomorrow's plan alongside carried frogs: still ask
+        // so the frogs are surfaced, unless already greeted or holding a draft.
+        XCTAssertTrue(IntakePrompt.shouldAsk(
+            tasksEmpty: false, carriedEmpty: false, greeted: false, hasDraft: false))
+        XCTAssertFalse(IntakePrompt.shouldAsk(
+            tasksEmpty: false, carriedEmpty: false, greeted: true, hasDraft: false))
+        XCTAssertFalse(IntakePrompt.shouldAsk(
+            tasksEmpty: false, carriedEmpty: false, greeted: false, hasDraft: true))
+    }
+
+    func testCarriedFrogsBlockAllDoneEvenWhenTomorrowTasksAreTicked() {
+        let state = DayState(
+            date: "2026-02-10",
+            tasks: [TaskItem(title: "planned", done: true)],
+            carried: [TaskItem(title: "frog", carriedOver: true)],
+            pomodoro: PomodoroRun(finished: 1))
+        XCTAssertFalse(state.allDone)
+        XCTAssertFalse(state.rewarded)
     }
 
 }

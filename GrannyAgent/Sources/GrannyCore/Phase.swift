@@ -40,7 +40,9 @@ public func computePhase(
 /// draft is the one exception - replacing the notebook would throw away a
 /// half-typed task, and granny does not delete work to ask for work.
 public enum IntakePrompt {
-    public static func shouldAsk(tasksEmpty: Bool, greeted: Bool, hasDraft: Bool) -> Bool {
-        tasksEmpty && !greeted && !hasDraft
+    public static func shouldAsk(
+        tasksEmpty: Bool, carriedEmpty: Bool = true, greeted: Bool, hasDraft: Bool
+    ) -> Bool {
+        (tasksEmpty || !carriedEmpty) && !greeted && !hasDraft
     }
 }

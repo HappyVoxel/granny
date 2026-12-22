@@ -409,6 +409,13 @@ final class EngineAndStateTests: XCTestCase {
         XCTAssertEqual(store.state.tasks.map(\.title), ["planned work"])
         XCTAssertFalse(store.state.greeted, "carried frogs still need to be surfaced")
 
+        // Eating carried frogs must keep rollover-promoted tomorrow tasks too.
+        var eatCopy = store.state
+        XCTAssertTrue(eatCopy.takeCarriedFrogs())
+        XCTAssertTrue(eatCopy.carried.isEmpty)
+        XCTAssertTrue(eatCopy.greeted)
+        XCTAssertEqual(eatCopy.tasks.map(\.title), ["unfinished frog", "planned work"])
+
         // Submitting morning intake must keep both carried frogs and
         // rollover-promoted tomorrow tasks instead of wiping the latter.
         store.update { state in
