@@ -127,7 +127,7 @@ public struct DayState: Codable, Sendable {
     }
 
     public var allDone: Bool {
-        !tasks.isEmpty && tasks.allSatisfy { $0.done }
+        carried.isEmpty && !tasks.isEmpty && tasks.allSatisfy { $0.done }
     }
 
     /// A round was finished today: the day is paid for.

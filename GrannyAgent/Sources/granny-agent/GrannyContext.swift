@@ -449,6 +449,7 @@ final class GrannyContext {
     func toggle(taskID: String) {
         var refused = false
         mutate { state in
+            state.takeCarriedFrogs()
             if let index = state.tasks.firstIndex(where: { $0.id == taskID }) {
                 state.tasks[index].done.toggle()
             }
@@ -512,6 +513,8 @@ final class GrannyContext {
         mutate { state in
             if let index = state.tasks.firstIndex(where: { $0.id == taskID }) {
                 state.tasks[index].slotID = slotID
+            } else if let index = state.carried.firstIndex(where: { $0.id == taskID }) {
+                state.carried[index].slotID = slotID
             } else if let index = state.tomorrow.firstIndex(where: { $0.id == taskID }) {
                 state.tomorrow[index].slotID = slotID
             }
@@ -573,6 +576,7 @@ final class GrannyContext {
         guard !trimmed.isEmpty else { return }
         let purposeText = purpose?.trimmingCharacters(in: .whitespacesAndNewlines)
         let original = store.state.tasks.first { $0.id == taskID }
+            ?? store.state.carried.first { $0.id == taskID }
             ?? store.state.tomorrow.first { $0.id == taskID }
         let purposeEdited = (purposeText ?? "") != (original?.purpose ?? "")
         let surfacesEdited = surfaces != (original?.allowedSurfaces ?? [])
@@ -585,6 +589,12 @@ final class GrannyContext {
                 state.tasks[index].purpose = (purposeText?.isEmpty ?? true) ? nil : purposeText
                 state.tasks[index].detail = (detailText?.isEmpty ?? true) ? nil : detailText
                 state.tasks[index].allowedSurfaces = surfaces
+                affectedToday = true
+            } else if let index = state.carried.firstIndex(where: { $0.id == taskID }) {
+                state.carried[index].title = trimmed
+                state.carried[index].purpose = (purposeText?.isEmpty ?? true) ? nil : purposeText
+                state.carried[index].detail = (detailText?.isEmpty ?? true) ? nil : detailText
+                state.carried[index].allowedSurfaces = surfaces
                 affectedToday = true
             } else if let index = state.tomorrow.firstIndex(where: { $0.id == taskID }) {
                 state.tomorrow[index].title = trimmed
@@ -638,6 +648,10 @@ final class GrannyContext {
                 state.tasks[index] = TaskParser.refined(
                     state.tasks[index], with: refined,
                     purposeEdited: purposeEdited, surfacesEdited: surfacesEdited)
+            } else if let index = state.carried.firstIndex(where: { $0.id == taskID }) {
+                state.carried[index] = TaskParser.refined(
+                    state.carried[index], with: refined,
+                    purposeEdited: purposeEdited, surfacesEdited: surfacesEdited)
             } else if let index = state.tomorrow.firstIndex(where: { $0.id == taskID }) {
                 state.tomorrow[index] = TaskParser.refined(
                     state.tomorrow[index], with: refined,
@@ -648,6 +662,7 @@ final class GrannyContext {
 
     func markAllDone() {
         mutate { state in
+            state.takeCarriedFrogs()
             for index in state.tasks.indices { state.tasks[index].done = true }
             // The same refusal as a manual tick: the button is one more way to
             // claim the day, and a claim with no round behind it comes off.
