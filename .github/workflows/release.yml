@@ -13,10 +13,12 @@ permissions:
   contents: write
 
 jobs:
-  test:
-    runs-on: macos-15
+  release:
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -38,21 +40,6 @@ jobs:
           bash tests/e2e-engine.sh
           bash tests/e2e-extension.sh
           bash tests/e2e-safari.sh
-
-  release:
-    needs: test
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode.app
 
       - name: Resolve version
         id: version
